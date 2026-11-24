@@ -1,0 +1,26 @@
+{
+  "01": {
+    "id": "pair10",
+    "scene": "bent",
+    "file": "01_pair10_bent.jpg",
+    "sha256": "e8f61813fc2731d512471316935cde7dd9ef7e2263a933e1189d997a2a190262"
+  },
+  "02": {
+    "id": "pair11",
+    "scene": "table",
+    "file": "02_pair11_table.jpg",
+    "sha256": "721848bc0d0195cea3942ba99f1dc8b961aa2a1fc3ae25bdbc2e572c6e018a01"
+  },
+  "03": {
+    "id": "pair12",
+    "scene": "text",
+    "file": "03_pair12_text.jpg",
+    "sha256": "f8f690de63e7d3f28a0d89b45926e65cbe7b5f4876da2396e607869c5de0ac13"
+  },
+  "04": {
+    "id": "pair13",
+    "scene": "glare",
+    "file": "04_pair13_glare.jpg",
+    "sha256": "e35fd271e3cf1bc1124712d1b364f95740be3f75009e00f2a264dcf1e285e4ef"
+  }
+}

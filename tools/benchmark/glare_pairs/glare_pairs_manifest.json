@@ -1,0 +1,819 @@
+{
+  "schema": 1,
+  "benchmark_id": "qss-glare-pairs-v1",
+  "purpose": "P0 反光抑制配对验证：清晰页+受控高光，GT 沿用清晰页真值",
+  "note": "info_kept=高光核心区墨像素信息残留比例；算法必须从图像自身估计高光区，不得读取生成器参数。alpha>=0.9 时信息物理丢失，算法不可恢复。",
+  "n_samples": 45,
+  "samples": [
+    {
+      "id": "gt_clean_00_g0_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g0_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g0_v0.jpg",
+      "sha256": "55953012f83291fe5c678655e99c76452df3e52f099c78c1940f0068afd71c87",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.458,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g0_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g0_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g0_v1.jpg",
+      "sha256": "92174cba4a11836247d2ee2266866b5a3eeaeaeb30d81db186dbdccdce687eaa",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.961,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g0_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g0_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g0_v2.jpg",
+      "sha256": "98e1abcbd94eff61c8cc0138361e16c19ab258adea89af7970eb791da06a0e0c",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.449,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g1_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g1_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g1_v0.jpg",
+      "sha256": "20269bf2daf73a54be3c2e43f4644e968c09faf94a507005fbb1f9e0fd04d909",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.02,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g1_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g1_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g1_v1.jpg",
+      "sha256": "fc5e86e79191371e01c510a86df74d82f8babfc49589bfaddecb03e72663ee5e",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.675,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g1_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g1_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g1_v2.jpg",
+      "sha256": "f9c861fa496b8d806e3c1001b2dd57f3e3c969fe2268be8cfb5744381ef67c00",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.008,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g2_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g2_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g2_v0.jpg",
+      "sha256": "b29ad84a6abe1821f9cfa69e787c63b69c881bc3cb0870734a27af4dfe7f51aa",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g2_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g2_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g2_v1.jpg",
+      "sha256": "c03b34ddcf5682ed8f237b41f8bbc94a116f3060b966bfae3c8abd9a2a3aa56a",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.22,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_00_g2_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_00_g2_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_00_g2_v2.jpg",
+      "sha256": "e57de27bf090485b3a4970216150c8e9c7cb1698bd4faf54fb57b8a46d610208",
+      "base_id": "gt_clean_00",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g0_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g0_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g0_v0.jpg",
+      "sha256": "744d321150c389eab38cd0280af1be087cad3216434d847993c1171a616381f3",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.684,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g0_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g0_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g0_v1.jpg",
+      "sha256": "925e33efc68150ea54e08fd56cc39b52e34076ccc017dc0ae7ef4e7d8f6de955",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.726,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g0_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g0_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g0_v2.jpg",
+      "sha256": "d8f75bb2fd9e5f36795e70c9288f173c8647d1104d4f562b88032a56eba8a4de",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.599,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g1_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g1_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g1_v0.jpg",
+      "sha256": "9bf1ac76c61a7c88e5fdae78db8a5fa62f719dfe60a394f70350a75ee8d73411",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.259,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g1_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g1_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g1_v1.jpg",
+      "sha256": "c7abed88cd05575507bd2131850a404c65c7cfce6679f99f0fc425ee24deb7a5",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.319,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g1_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g1_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g1_v2.jpg",
+      "sha256": "ade888dce8b289878ca2484a9be5302cd1b9efd29f18db32e6ee8eb7461ff961",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.191,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g2_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g2_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g2_v0.jpg",
+      "sha256": "7f3eb40e0524223d73dc960b63dce6bc13745f4d158b4513096331765e583194",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.092,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g2_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g2_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g2_v1.jpg",
+      "sha256": "63866cf4fb92080412c316a4ddb575ba6b9a2b2dc5e203f574e9a8c40486db6c",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.106,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_01_g2_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_01_g2_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_01_g2_v2.jpg",
+      "sha256": "8568fb0afb377cf46c9efe5090061fcd9448620e6a011ecaafa7cea6a787331e",
+      "base_id": "gt_clean_01",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+      "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.026,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g0_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g0_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g0_v0.jpg",
+      "sha256": "49345b0727779fac9842f73b37c0c6867459dd90be734b33076fa2b14b6a60c7",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.394,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g0_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g0_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g0_v1.jpg",
+      "sha256": "6ee43fbf5de510cd1bed107111e3ccc7a63e71e69e92d4bcdd53058d32467193",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.494,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g0_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g0_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g0_v2.jpg",
+      "sha256": "6914cfb9b958ccf62a389f09f0f74796addedb7afd81293df800fbc93894670b",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.553,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g1_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g1_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g1_v0.jpg",
+      "sha256": "d8d5c79cd016fb6866fc79a864cd7011e9eec9bdb8fa138e46ee02d024412a61",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.014,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g1_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g1_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g1_v1.jpg",
+      "sha256": "90e2de4616e0be5c7c07d48636f99a7122eab890fff420ee83d6473ccf1c9a87",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.041,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g1_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g1_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g1_v2.jpg",
+      "sha256": "c540ae18a0c90b5436679b68159cf13021c81bc906ea7d631c3e91f68dcf23bd",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.059,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g2_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g2_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g2_v0.jpg",
+      "sha256": "ba2ff266517f33741969fccd38305f05a78a5d168f1e6f03bc9205c6ef416ca6",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g2_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g2_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g2_v1.jpg",
+      "sha256": "7f6674f083edb97bbd98d11bb983d1d6e16c5045d50bac4c1f99c07bab5e6012",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.003,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_02_g2_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_02_g2_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_02_g2_v2.jpg",
+      "sha256": "79a22d27f7bdbcd33206d6896428f8d447cc6ccdaad1ab1e59637e0d2ea9be50",
+      "base_id": "gt_clean_02",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+      "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g0_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g0_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g0_v0.jpg",
+      "sha256": "6a295cde2e61b3ee31d7ca45138a5061319b5855038809dc47472c54c493f9f6",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.279,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g0_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g0_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g0_v1.jpg",
+      "sha256": "912db1051fec84a69cff544f7c5b91bcfdbeb21a45a4600a9c3be7337457510a",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.421,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g0_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g0_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g0_v2.jpg",
+      "sha256": "acbd4115ed2807872466bc8922bf87c6cdba8693f8afe085988492b15cb5fabe",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.341,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g1_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g1_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g1_v0.jpg",
+      "sha256": "d35e37c98031de7cfaffb95d532919212b4e46df1840e7563b6ec1ae3c0ad762",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.007,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g1_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g1_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g1_v1.jpg",
+      "sha256": "dd65fc2ff50749903b32cd1591bd6ef98ae3784aae92fdfac7429bd2dc1e41c2",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.02,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g1_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g1_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g1_v2.jpg",
+      "sha256": "830ccf0f5a9c823702f55ee5259e30f5f8ce55050ff02abbb967e2fe5f8ccad6",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.016,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g2_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g2_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g2_v0.jpg",
+      "sha256": "e677297f024d02e8cf467ba3e8bd1b9524ac41faf984635df719b8d2e5eecd99",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g2_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g2_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g2_v1.jpg",
+      "sha256": "c01fe38bcbe0e31327b46b3014c0eeb1a714678d1b5ef519e2a2c0d9cdf3231c",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_03_g2_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_03_g2_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_03_g2_v2.jpg",
+      "sha256": "c63b12fae2ce48840decf9f9c9c2f45c85572edc2475d20c7979817ba93c16a4",
+      "base_id": "gt_clean_03",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+      "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.0,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g0_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g0_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g0_v0.jpg",
+      "sha256": "a19da159c4900f63d3140400b973635d1f3deb8cf299eee8f7afc11053585a29",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.707,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g0_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g0_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g0_v1.jpg",
+      "sha256": "07c5b41983086d107528cf7f82b159c330c90e8a72b456e0c2c348655a7c8335",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.714,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g0_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g0_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g0_v2.jpg",
+      "sha256": "25f5edeeecac761723a351bdde2a667246e7cac8f34f17b866159e0aace0f8a2",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.5,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.606,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g1_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g1_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g1_v0.jpg",
+      "sha256": "1bf27cbf8228a27a45e3368c14aff64e2680a641fd8cfe9fe22264c0577dcd6d",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.28,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g1_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g1_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g1_v1.jpg",
+      "sha256": "ebe3728bef3b5b32eb9e6b6906a3072be7b59e1965f91a7427e4cfbabac1d2e3",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.227,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g1_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g1_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g1_v2.jpg",
+      "sha256": "2dffef49a7ed0cefc9b53dd5a0b4348b6cb611149eed914982c547aa4857d1e6",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.7,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.16,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g2_v0",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g2_v0.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g2_v0.jpg",
+      "sha256": "8997ded21b722a1f4d50fdd08b05bcebc5c60807ef68b48af3a7434048c26702",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.0,
+        0.0
+      ],
+      "sigma": 0.2,
+      "info_kept": 0.079,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g2_v1",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g2_v1.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g2_v1.jpg",
+      "sha256": "5d1f6024379e370b51a5d4f4e87b5d53289629da712aaab33f083450d3742b3a",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        -0.18,
+        0.12
+      ],
+      "sigma": 0.24,
+      "info_kept": 0.033,
+      "gt_mask_diag_only": true
+    },
+    {
+      "id": "gt_clean_04_g2_v2",
+      "file": "tools/benchmark/glare_pairs/images/gt_clean_04_g2_v2.jpg",
+      "path_rel": "tools\\benchmark\\glare_pairs\\images\\gt_clean_04_g2_v2.jpg",
+      "sha256": "eb63b917bee34a011a9486240d4a9d9ef34182d0522f532b995ee2fcbe0f9919",
+      "base_id": "gt_clean_04",
+      "base_path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+      "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+      "gt_source": "clean_page_render_truth (no detector)",
+      "alpha": 0.9,
+      "center": [
+        0.15,
+        -0.14
+      ],
+      "sigma": 0.18,
+      "info_kept": 0.011,
+      "gt_mask_diag_only": true
+    }
+  ]
+}

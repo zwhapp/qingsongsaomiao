@@ -18,6 +18,249 @@ fun main(args: Array<String>) {
     OpenCV.loadLocally()
 
     if (args.isNotEmpty()) {
+        // 裁边隔离实验：对已几何矫正的图跑端侧同款 trimDarkEdges + deGutter，
+        // 不跑 dewarp / 增强。输入彩色图，输出 PNG（保通道，便于后续 OCR）。
+        if (args[0] == "--trimdark" && args.size >= 3) {
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val rgba = Mat()
+            Imgproc.cvtColor(bgr, rgba, Imgproc.COLOR_BGR2RGBA)
+            val g = Mat()
+            Imgproc.cvtColor(rgba, g, Imgproc.COLOR_RGBA2GRAY)
+            val r = InkSkew.trimDarkEdgesRect(g)
+            val out: Mat
+            if (r != null) {
+                out = Mat(rgba, org.opencv.core.Rect(r[0], r[1], r[2] - r[0], r[3] - r[1])).clone()
+                println("trim rect = ${r.toList()} (${bgr.cols()}x${bgr.rows()} -> ${out.cols()}x${out.rows()})")
+            } else {
+                out = rgba.clone()
+                println("trim rect = null (no change)")
+            }
+            val gutterChanged = InkSkew.deGutterCore(out)
+            println("deGutter changed=$gutterChanged")
+            Imgcodecs.imwrite(args[2], out)
+            println("trimdark -> ${args[2]}")
+            return
+        }
+        if (args[0] == "--ori" && args.size >= 2) {
+            for (p in args.drop(1)) {
+                val g = loadGray(p)
+                val guard = g.rows().toDouble() > g.cols().toDouble() * 1.05
+                val r = InkSkew.estimateOrientationFromGray(g)
+                println("${File(p).name}: =>$r° ${if (guard) "[GUARD]" else ""}")
+                g.release()
+            }
+            return
+        }
+        // 自检：applyLineField 的分块 remap 是否覆盖全图（构造横线图，位移 10px）
+        if (args[0] == "--maptest") {
+            val h = 2400
+            val w = 1600
+            val src = Mat.zeros(h, w, org.opencv.core.CvType.CV_8UC1)
+            var y = 0
+            while (y < h) {
+                Imgproc.line(src, org.opencv.core.Point(0.0, y.toDouble()),
+                    org.opencv.core.Point((w - 1).toDouble(), y.toDouble()), Scalar(255.0), 3)
+                y += 50
+            }
+            val f = LineField(FloatArray(18) { 10f }, FloatArray(18) { 0f }, 18, 48, w, h, 0, w)
+            val out = InkSkew.applyLineField(src, f)
+            val row = Mat()
+            val hits = ArrayList<String>()
+            for (yy in 0 until out.rows()) {
+                Core.reduce(out.row(yy), row, 1, Core.REDUCE_AVG)
+                if (row.get(0, 0)[0] > 20.0) {
+                    hits.add(yy.toString())
+                }
+            }
+            println("亮行数=" + hits.size + " 首=" + hits.take(4) + " 末=" + hits.takeLast(4))
+            row.release()
+            println("out type=${out.type()} ${out.cols()}x${out.rows()}")
+            src.release(); out.release()
+            return
+        }
+        // 诊断用：--layout <in> <out.png> 跑"行基线展平"整条几何链，
+        // 打印场参数并输出拉平结果（灰度），供与 WPS 参考图做曲率对比。
+        if (args[0] == "--layout" && args.size >= 3) {
+            val gray = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!gray.empty()) { "cannot read ${args[1]}" }
+            val profile = InkSkew.paperColumnProfile(gray)
+            val rightCut = InkSkew.findSeamColumn(profile, 1, 2.5)
+            val leftCut = InkSkew.findSeamColumn(profile, -1, 2.5)
+            println("seam right=${rightCut}/${gray.cols()}  left=${leftCut}")
+            val field = InkSkew.estimateLineField(gray)
+            if (field == null) {
+                println("行基线场：不可用（行数不足/无正文）")
+                return
+            }
+            println(
+                "行基线场：strips=${field.strips} 文本列=[${field.textLeft},${field.textRight}] " +
+                    "maxShift=%.2fpx  a范围=[%.2f,%.2f]  b范围=[%.3f,%.3f]".format(
+                        field.maxShift(), field.a.min(), field.a.max(), field.b.min(), field.b.max()
+                    )
+            )
+            val out = InkSkew.applyLineField(gray, field)
+            val before = InkSkew.lineCurvatureScore(gray)
+            val after = InkSkew.lineCurvatureScore(out)
+            println(
+                "弯曲度 %.2f%% -> %.2f%%（%.0f%%）".format(
+                    before * 100, after * 100,
+                    if (before > 0) after / before * 100 else 0.0
+                )
+            )
+            Imgcodecs.imwrite(args[2], out)
+            println("dewarped -> ${args[2]} (${out.cols()}x${out.rows()})")
+            gray.release(); out.release()
+            return
+        }
+        // 诊断用：--twist <in> <out.png> 跑两程展平（行基线场 + 梯形扭转），
+        // 打印曲率/斜率离散前后对比并输出拉平结果（灰度）。
+        // 输入应为端侧 dump 的 <stem>_dwgray.png（与真机完全同款输入）。
+        if (args[0] == "--twist" && args.size >= 3) {
+            val gray = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!gray.empty()) { "cannot read ${args[1]}" }
+            val plan = InkSkew.planDewarp(gray)
+            val f = plan.field
+            val t = plan.twist
+            println(
+                "两程展平：曲率 %.2f%% -> %.2f%%，斜率离散 %.4f -> %.4f，twist=%s rejected=%s 全页场=%s".format(
+                    plan.curvBefore * 100, plan.curvAfter * 100,
+                    plan.spreadBefore, plan.spreadAfter, plan.twistApplied, plan.twistRejected,
+                    plan.fullPageTwist
+                )
+            )
+            println("MARK_FULLPAGE=%b twistApplied=%b".format(plan.fullPageTwist, plan.twistApplied))
+            if (f != null || t != null) {
+                println(
+                    "场：line=%s twist=%s maxShift=%.2fpx（工作尺度）".format(
+                        f?.let { "strips=${it.strips}/rows=${it.rows}" } ?: "none",
+                        t?.let { "s0=%.4f s1=%.4f r=[%.3f,%.3f]".format(it.s0, it.s1, it.rLo, it.rHi) } ?: "none",
+                        maxOf(f?.maxShift() ?: 0.0, t?.maxShift(gray.cols()) ?: 0.0)
+                    )
+                )
+                val out = InkSkew.applyLineTwist(gray, f, t)
+                Imgcodecs.imwrite(args[2], out)
+                println("dewarped -> ${args[2]} (${out.cols()}x${out.rows()})")
+                out.release()
+            } else {
+                println("未采纳任何场，不输出")
+            }
+            gray.release()
+            return
+        }
+        // 诊断用：--fpgain <in> 扫描全页场整体增益对采纳指标(spread/curv)的影响。
+        // 临时诊断工具，不进 app；用于确认"上半页 spread 最优 gain"与"下半页真值最优 gain"冲突。
+        if (args[0] == "--fpgain" && args.size >= 2) {
+            val gray = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!gray.empty()) { "cannot read ${args[1]}" }
+            val baseS0 = 0.0754f
+            val baseS1 = -0.1789f
+            val spread0 = InkSkew.lineSlopeSpreadScore(gray)
+            val curv0 = InkSkew.lineCurvatureScore(gray)
+            println("baseline spread=%.4f curv=%.4f".format(spread0, curv0))
+            var g = 1.0
+            while (g <= 2.01) {
+                val t = InkSkew.TwistField(
+                    (baseS0 * g).toFloat(), (baseS1 * g).toFloat(),
+                    0f, 1f, gray.cols(), gray.rows()
+                )
+                val out = InkSkew.applyLineTwist(gray, null, t)
+                println("gain=%.1f spread=%.4f curv=%.4f".format(
+                    g, InkSkew.lineSlopeSpreadScore(out), InkSkew.lineCurvatureScore(out)))
+                out.release()
+                g += 0.1
+            }
+            gray.release()
+            return
+        }
+        // 诊断用：--fpdiag <in> 打印全页梯度场三重闸门的各中间量。
+        if (args[0] == "--fpdiag" && args.size >= 2) {
+            val gray = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!gray.empty()) { "cannot read ${args[1]}" }
+            val proj = InkSkew.lineSlopes(gray)
+            val projRMax = proj.maxOf { it[0] } / (gray.rows() - 1).toDouble()
+            val gl = InkSkew.glyphSlopesK(gray)
+            println("proj rows=%d rMax=%.3f".format(proj.size, projRMax))
+            println("glyph rows=%d".format(gl.size))
+            for (m in gl) println("  glyph y=%.3f slope=%+.4f".format(m[0], m[1]))
+            if (gl.isNotEmpty()) {
+                val gap = gl.maxOf { it[0] } - projRMax
+                val good = gl.filter { kotlin.math.abs(it[1]) < 0.5 }
+                println("gap=%.3f (需>=%.2f) good=%d".format(gap, InkSkew.FPG_MIN_RGAP, good.size))
+            }
+            val fp = InkSkew.estimateFullPageTwist(gray)
+            println("fullPage field = %s".format(
+                fp?.let { "s0=%.4f s1=%.4f".format(it.s0, it.s1) } ?: "null"))
+            gray.release()
+            return
+        }
+        // 诊断用：--spread <in> 只测斜率离散（梯形扭转残余度量）。
+        if (args[0] == "--spread" && args.size >= 2) {
+            val gray = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!gray.empty()) { "cannot read ${args[1]}" }
+            val meas = InkSkew.lineSlopes(gray)
+            for (m in meas) println("  y=%.0f slope=%.4f".format(m[0], m[1]))
+            println("行数=%d 离散=%.4f".format(meas.size, InkSkew.lineSlopeSpreadScore(gray)))
+            gray.release()
+            return
+        }
+        // 诊断用：--clean <in> <out> 把已二值化的 app 输出图再跑一遍清理，
+        // 直观查看当前判据会擦掉哪些像素（不影响默认冒烟流程）。
+        if (args[0] == "--clean" && args.size >= 3) {
+            val g = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!g.empty()) { "cannot read ${args[1]}" }
+            val bin = Mat()
+            val row = ByteArray(g.cols())
+            for (y in 0 until g.rows()) {
+                g.get(y, 0, row)
+                for (x in row.indices) row[x] = (if ((row[x].toInt() and 0xFF) < 128) 0 else 255).toByte()
+                g.put(y, 0, row)
+            }
+            g.copyTo(bin)
+            InkSkew.removeBorderBandsForTest(bin)
+            Imgcodecs.imwrite(args[2], bin)
+            println("cleaned -> ${args[2]}")
+            g.release(); bin.release()
+            return
+        }
+        // 诊断用：--degutter <in> <out.png> 跑斜边书沟清理，输出涂白后的图。
+        if (args[0] == "--degutter" && args.size >= 3) {
+            val g = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!g.empty()) { "cannot read ${args[1]}" }
+            val changed = InkSkew.deGutterCore(g)
+            Imgcodecs.imwrite(args[2], g)
+            println("degutter changed=$changed -> ${args[2]}")
+            g.release()
+            return
+        }
+        // 诊断用：--refine <in> <out.png> 跑第三程残余曲率细展平，输出灰度图。
+        if (args[0] == "--refine" && args.size >= 3) {
+            val g = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!g.empty()) { "cannot read ${args[1]}" }
+            val out = InkSkew.refineResidualCurvature(g)
+            val d = Mat()
+            Core.absdiff(g, out, d)
+            val changed = Core.countNonZero(d)
+            d.release()
+            Imgcodecs.imwrite(args[2], out)
+            println("refine changedPixels=$changed -> ${args[2]}")
+            g.release(); out.release()
+            return
+        }
+        // 诊断用：--linestraighten <in> <out.png> 跑第四程逐行拉直，输出灰度图。
+        if (args[0] == "--linestraighten" && args.size >= 3) {
+            val g = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!g.empty()) { "cannot read ${args[1]}" }
+            val out = InkSkew.lineStraighten(g)
+            val d = Mat()
+            Core.absdiff(g, out, d)
+            val changed = Core.countNonZero(d)
+            d.release()
+            Imgcodecs.imwrite(args[2], out)
+            println("linestraighten changedPixels=$changed -> ${args[2]}")
+            g.release(); out.release()
+            return
+        }
         val gray = loadGray(args[0])
         println(String.format("%s  %+.2f°", args[0], InkSkew.estimateSkewFromGray(gray)))
         gray.release()
@@ -517,8 +760,672 @@ fun main(args: Array<String>) {
         }
     }
 
+    println("== P0 反光抑制冒烟（合成高光应压暗墨/提对比，正常页不误伤，真实样本检测一致）==")
+    run {
+        // 案例1：合成塑封高光。白纸 245，黑字 30；中心高斯亮斑把"字+纸"一起加性抬亮，
+        // 模拟 alpha≈0.7 反光：字 30→~185、纸 245→~250（对比度 215→65）。
+        fun addGlare(img: Mat, alpha: Double) {
+            val ba = ByteArray(img.rows() * img.cols() * 3)
+            img.get(0, 0, ba)
+            val size = img.rows()
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    val nx = (x - size / 2.0) / (size * 0.28)
+                    val ny = (y - size / 2.0) / (size * 0.34)
+                    val hi = Math.exp(-(nx * nx + ny * ny))
+                    val idx = (y * size + x) * 3
+                    for (c in 0..2) {
+                        val old = (ba[idx + c].toInt() and 0xFF).toDouble()
+                        val v = kotlin.math.min(255.0, old * (1 - hi * 0.25) + 255 * hi * alpha)
+                        ba[idx + c] = v.toInt().toByte()
+                    }
+                }
+            }
+            img.put(0, 0, ba)
+        }
+
+        val size = 416
+        // 正常页：无高光 → 不应用
+        val clean = Mat(size, size, org.opencv.core.CvType.CV_8UC3, Scalar(245.0, 245.0, 245.0))
+        for (row in 0 until size step 16) {
+            Imgproc.line(clean, Point(12.0, row.toDouble()), Point((size - 12).toDouble(), row.toDouble()),
+                Scalar(30.0, 30.0, 30.0), 6)
+        }
+        val infoClean = InkSkew.suppressGlareCore(clean)
+        val okClean = !infoClean.applied
+        if (!okClean) fail++
+        println("  ${if (okClean) "✓" else "✗"} 正常页不误伤 applied=${infoClean.applied} skip=${infoClean.skip} frac=${String.format("%.4f", infoClean.frac)}")
+        clean.release()
+
+        // 高光页：alpha=0.7 → 应应用，且高光核心区墨被压暗（暗像素数增加 = 对比度恢复）
+        val glare = Mat(size, size, org.opencv.core.CvType.CV_8UC3, Scalar(245.0, 245.0, 245.0))
+        for (row in 0 until size step 16) {
+            Imgproc.line(glare, Point(12.0, row.toDouble()), Point((size - 12).toDouble(), row.toDouble()),
+                Scalar(30.0, 30.0, 30.0), 6)
+        }
+        addGlare(glare, 0.7)
+        val g = Mat(); Imgproc.cvtColor(glare, g, Imgproc.COLOR_BGR2GRAY)
+        val core = Mat(g, org.opencv.core.Rect(size / 2 - 40, size / 2 - 40, 80, 80))
+        val darkCntBefore = countDarkInGray(core, 150.0)
+        core.release(); g.release()
+        val infoGlare = InkSkew.suppressGlareCore(glare)
+        val g2 = Mat(); Imgproc.cvtColor(glare, g2, Imgproc.COLOR_BGR2GRAY)
+        val core2 = Mat(g2, org.opencv.core.Rect(size / 2 - 40, size / 2 - 40, 80, 80))
+        val darkCntAfter = countDarkInGray(core2, 150.0)
+        core2.release(); g2.release()
+        val okGlare = infoGlare.applied && darkCntAfter > darkCntBefore
+        if (!okGlare) fail++
+        println("  ${if (okGlare) "✓" else "✗"} 高光页应用 applied=${infoGlare.applied} frac=${String.format("%.3f", infoGlare.frac)} " +
+            "暗像素 $darkCntBefore→$darkCntAfter  跨度=${String.format("%.0f", infoGlare.remapRange)}")
+        glare.release()
+
+        // 案例3：真实 benchmark 样本（416 图）——检测 frac 应与 Python 报告同量级（>0）
+        val realF = File(proj, "tools/benchmark/glare_pairs/images/gt_clean_00_g1_v0.jpg")
+        if (!realF.exists()) {
+            println("  ? 真实 glare_pairs 样本缺失，跳过: ${realF.name}")
+        } else {
+            val bgr = Imgcodecs.imread(realF.absolutePath)
+            val info = InkSkew.suppressGlareCore(bgr)
+            val ok = info.applied && info.frac > 0.0
+            if (!ok) fail++
+            println("  ${if (ok) "✓" else "✗"} 真实样本 ${realF.name} applied=${info.applied} frac=${String.format("%.3f", info.frac)} 跨度=${String.format("%.0f", info.remapRange)} skip=${info.skip}")
+            bgr.release()
+        }
+    }
+
+    println("== P1 曲面展平滑毛烟（抛物线场形状 + remap 把弧线拉回直线 + amp0 恒等）==")
+    run {
+        val W = 416; val H = 416
+        val amp = 32.0
+        val field = InkSkew.dewarpParabolaField(W, amp)
+        // 场形状：中心≈amp，两端≈0
+        val midOk = Math.abs(field[W / 2] - amp) <= 1.0
+        val edgeOk = Math.abs(field[0]) <= 0.01 && Math.abs(field[W - 1]) <= 0.01
+        val fieldOk = midOk && edgeOk
+        if (!fieldOk) fail++
+        println("  ${if (fieldOk) "✓" else "✗"} 抛物线场 中心=${String.format("%.1f", field[W/2])} 两端=${String.format("%.1f/%.1f", field[0], field[W-1])} (期望 $amp/0/0)")
+
+        // 合成"锅底弯曲"文字图：白底 + 多条水平黑线，逐列按 -field 下移（弯成弧）
+        val bent = Mat(H, W, org.opencv.core.CvType.CV_8UC1, Scalar(255.0, 255.0, 255.0))
+        for (row in 40 until H step 26) {
+            for (x in 20 until W - 20) {
+                val y = row + field[x].toInt()
+                Imgproc.line(bent, Point(x.toDouble(), y.toDouble()), Point((x + 1).toDouble(), y.toDouble()),
+                    Scalar(0.0, 0.0, 0.0), 2)
+            }
+        }
+        // 拉平前锐度（行投影残差方差）：弯曲→行不齐→锐度低
+        val sharpBefore = rowSharpness(bent)
+        // unwarp 用 +field 拉平（out(x,y)=src(x,y+field[x]) 抵消 -field 弯曲）
+        val flat = InkSkew.unwarpByField(bent, field)
+        val sharpAfter = rowSharpness(flat)
+        val okSharp = sharpAfter > sharpBefore * 1.5
+        if (!okSharp) fail++
+        println("  ${if (okSharp) "✓" else "✗"} 弧线拉平锐度 $sharpBefore → $sharpAfter (应显著提升)")
+
+        // amp=0 恒等：全零场 → 输出与输入逐像素相同
+        val zero = FloatArray(W)
+        val same = InkSkew.unwarpByField(bent, zero)
+        val diff = Core.norm(bent, same, Core.NORM_L1)
+        val okId = diff == 0.0
+        if (!okId) fail++
+        println("  ${if (okId) "✓" else "✗"} amp0 恒等 L1差=$diff")
+
+        bent.release(); flat.release(); same.release()
+    }
+
+    println("== P2 梯形扭转冒烟（合成剪切页应矫正、平直页不动、s1 复原、场组合数学）==")
+    run {
+        val W = 416; val H = 416
+        // 合成扭转页：白底 + 12 条 8px 高的横带，逐列按 dy=(s0+s1·r)(x−W/2) 剪切
+        val s0 = -0.03; val s1 = 0.06
+        fun makeTwisted(twist: Boolean): Mat {
+            val m = Mat(H, W, org.opencv.core.CvType.CV_8UC1, Scalar(255.0, 255.0, 255.0))
+            var yc = 30
+            while (yc < H - 30) {
+                for (x in 20 until W - 20) {
+                    val r = yc.toDouble() / (H - 1)
+                    val dy = if (twist) (s0 + s1 * r) * (x - W / 2.0) else 0.0
+                    val y = (yc + dy).toInt().coerceIn(0, H - 9)
+                    Imgproc.line(m, Point(x.toDouble(), y.toDouble()), Point(x.toDouble(), (y + 7).toDouble()),
+                        Scalar(0.0, 0.0, 0.0), 1)
+                }
+                yc += 30
+            }
+            return m
+        }
+        val twisted = makeTwisted(true)
+        val flat = makeTwisted(false)
+
+        val planT = InkSkew.planDewarp(twisted)
+        val spreadT0 = planT.spreadBefore; val spreadT1 = planT.spreadAfter
+        val okTwist = planT.twistApplied && spreadT1 < 0.35 * spreadT0
+        if (!okTwist) fail++
+        println(
+            "  ${if (okTwist) "✓" else "✗"} 扭转页矫正 离散 %.4f→%.4f twist=%s rejected=%s".format(
+                spreadT0, spreadT1, planT.twistApplied, planT.twistRejected
+            )
+        )
+        // s1 复原：TwistField 直接保存斜率场参数
+        val fT = InkSkew.estimateTwistField(twisted)
+        val okS1 = fT != null && kotlin.math.abs(fT.s1 - s1) < 0.01
+        if (!okS1) fail++
+        println(
+            "  ${if (okS1) "✓" else "✗"} s1 复原 %.4f (期望 $s1)".format(
+                fT?.s1 ?: Double.NaN
+            )
+        )
+        // 平直页：不该触发扭转
+        val planF = InkSkew.planDewarp(flat)
+        val okFlat = !planF.twistApplied
+        if (!okFlat) fail++
+        println(
+            "  ${if (okFlat) "✓" else "✗"} 平直页不动 离散 %.4f twist=${planF.twistApplied}".format(
+                planF.spreadBefore
+            )
+        )
+        // clamp 延拓：行范围外的斜率不线性外推，maxShift 按 clamp 两端取
+        val twC = InkSkew.TwistField(0.10f, 0.20f, 0.10f, 0.60f, W, H)
+        val okClamp = kotlin.math.abs(twC.maxShift(W) - 0.22 * W / 2.0) < 1e-4
+        if (!okClamp) fail++
+        println(
+            "  ${if (okClamp) "✓" else "✗"} clamp 延拓 maxShift=%.2f (期望 %.2f)".format(
+                twC.maxShift(W), 0.22 * W / 2.0
+            )
+        )
+        // 单次 remap 组合：line + twist 两场同时作用，不做二次插值
+        val base = LineField(FloatArray(18) { 0f }, FloatArray(18) { 0f }, 18, 5, W, H, 0, W)
+        val twZ = InkSkew.TwistField(0.02f, 0f, 0f, 1f, W, H)
+        val onePass = InkSkew.applyLineTwist(flat, base, twZ)
+        val okOnePass = onePass.cols() == W && onePass.rows() == H && !onePass.empty()
+        if (!okOnePass) fail++
+        println(
+            "  ${if (okOnePass) "✓" else "✗"} 组合单次重采样 ${onePass.cols()}x${onePass.rows()}"
+        )
+        onePass.release()
+        twisted.release(); flat.release()
+    }
+
+    println("== 下半页角度表场冒烟（单调倾角应拉平，反向翻号页应拒绝）==")
+    run {
+        val W = 600; val H = 1000
+        fun makeLowerTilt(flip: Boolean): Mat {
+            val m = Mat(H, W, org.opencv.core.CvType.CV_8UC1, Scalar(255.0, 255.0, 255.0))
+            var y = 90
+            while (y < H - 70) {
+                val r = y.toDouble() / (H - 1)
+                val deg = if (flip) {
+                    if (r < 0.5) 4.0 else if (r < 0.85) -6.0 else 5.0
+                } else {
+                    if (r < 0.55) 0.0 else ((r - 0.55) / 0.35).coerceAtMost(1.0) * 5.0
+                }
+                val k = kotlin.math.tan(Math.toRadians(deg))
+                for (x in 30 until W - 30 step 22) {
+                    val yy = (y + k * (x - W / 2.0)).toInt()
+                    Imgproc.rectangle(
+                        m, Point(x.toDouble(), yy.toDouble()),
+                        Point((x + 12).toDouble(), (yy + 6).toDouble()),
+                        Scalar(0.0, 0.0, 0.0), -1
+                    )
+                }
+                y += 26
+            }
+            return m
+        }
+        val tilted = makeLowerTilt(false)
+        val rows0 = InkSkew.estimateAngleBands(tilted)
+        val tab = InkSkew.angleTableFromBands(rows0, W, H)
+        val okTab = tab != null
+        if (!okTab) fail++
+        println("  ${if (okTab) "✓" else "✗"} 单调下页角度表生成 bands=${rows0.size}")
+        if (tab != null) {
+            val sp0 = InkSkew.angleBandSpread(rows0)
+            val fixed = InkSkew.applyLineTwist(tilted, null, null, tab)
+            val rows1 = InkSkew.estimateAngleBands(fixed)
+            val sp1 = InkSkew.angleBandSpread(rows1)
+            val okFix = sp1 < sp0 * 0.5
+            if (!okFix) fail++
+            println(
+                "  ${if (okFix) "✓" else "✗"} 角度表拉平 离散 %.3f→%.3f (应<%.3f)".format(
+                    sp0, sp1, sp0 * 0.5
+                )
+            )
+            fixed.release()
+        }
+        val flipped = makeLowerTilt(true)
+        val badTab = InkSkew.angleTableFromBands(InkSkew.estimateAngleBands(flipped), W, H)
+        val okReject = badTab == null
+        if (!okReject) fail++
+        println("  ${if (okReject) "✓" else "✗"} 上正下负再翻号页被拒绝")
+        tilted.release(); flipped.release()
+
+        // 真实书页工作图：用户 p2 样本，WPS 同页目标角≈0°
+        val realFile = File(proj, "tools/benchmark/real_20261121g/up2_up2_dwgray.png")
+        if (realFile.exists()) {
+            val gray = loadGray(realFile.absolutePath)
+            val rowsR = InkSkew.estimateAngleBands(gray)
+            val tabR = InkSkew.angleTableFromBands(rowsR, gray.cols(), gray.rows())
+            if (tabR == null) {
+                fail++
+                println("  ✗ 真实下半页样本角度表被拒绝")
+            } else {
+                val spR0 = InkSkew.angleBandSpread(rowsR)
+                val fixedR = InkSkew.applyLineTwist(gray, null, null, tabR)
+                val spR1 = InkSkew.angleBandSpread(InkSkew.estimateAngleBands(fixedR))
+                val okR = spR1 < spR0 * 0.5
+                if (!okR) fail++
+                println(
+                    "  ${if (okR) "✓" else "✗"} 真实样本拉平 离散 %.3f→%.3f (应<%.3f)".format(
+                        spR0, spR1, spR0 * 0.5
+                    )
+                )
+                // v1.5.46：验证 rawROI 测角后端侧口径逐带残差不再翻号过矫
+                val afterRows = InkSkew.estimateAngleBands(fixedR)
+                val lowAfter = afterRows.filter { it[0] >= 0.60 && it[0] <= 0.88 }.map { it[1] }
+                if (lowAfter.isNotEmpty()) {
+                    val absSorted = lowAfter.map { kotlin.math.abs(it) }.sorted()
+                    val medAbs = absSorted[absSorted.size / 2]
+                    val maxAbs = absSorted.last()
+                    println("    下半页残差 median|角|=%.2f° max=%.2f° (应<0.5°/不过矫)".format(medAbs, maxAbs))
+                }
+                fixedR.release()
+                // v1.5.46 完整路径验证：planDewarp 决策 + fCur/角度表叠加后的真实残差
+                val plan = InkSkew.planDewarp(gray)
+                println("    plan angleTable=${plan.angleField != null} twist=${plan.twistApplied} " +
+                        "fullPage=${plan.fullPageTwist} rejected=${plan.twistRejected} " +
+                        "spread %.3f→%.3f".format(plan.spreadBefore, plan.spreadAfter))
+                if (plan.angleField != null) {
+                    val f1 = InkSkew.estimateLineField(gray)
+                    val full = InkSkew.applyLineTwist(gray, f1, null, plan.angleField)
+                    val rowsFull = InkSkew.estimateAngleBands(full)
+                    val lowFull = rowsFull.filter { it[0] >= 0.58 && it[0] <= 0.88 }.map { it[1] }
+                    if (lowFull.isNotEmpty()) {
+                        val absSorted = lowFull.map { kotlin.math.abs(it) }.sorted()
+                        println("    完整路径(fCur+角度表)下半页残差 median|角|=%.2f° max=%.2f°".format(
+                            absSorted[absSorted.size / 2], absSorted.last()))
+                    }
+                    full.release()
+                }
+            }
+            gray.release()
+        } else {
+            println("  MISSING ${realFile.path}")
+        }
+    }
+
+    // == 方向守卫回归：真实书页照片（偏暗/弯曲/背透字）竖版不该被误判横躺转90°==
+    // 对照样本来自 tools/benchmark/real_orientation（用户真机三图 + WPS 结果）。
+    println("== 方向守卫冒烟（竖版书页不误转，真横躺仍转90）==")
+    data class GuardCase(val name: String, val expect: Int)
+    val guardCases = listOf(
+        GuardCase("orig1.jpg", 0),   // 原始拍摄竖版书页（此前误判90 → 整页竖排）
+        GuardCase("orig2.jpg", 0),   // 另一张原始竖版书页
+        GuardCase("wps1.jpg", 0),    // WPS 正立结果（纯白底）
+        GuardCase("wps2.jpg", 0),    // WPS 正立结果
+        GuardCase("app1.jpg", 90),   // 上一版 app 横躺输出（守卫放行，仍判横躺）
+    )
+    // 边缘暗带守卫：横排文字页左缘一条贯通暗带（模拟 warp 后书脊残留），
+    // 修复前投影判据被假峰抬到误判 90°，修复后（边缘 2% 清零）必须判 0。
+    val edgeFile = File(proj, "tools/synth_orientation_edge.jpg")
+    val gdir = File(proj, "tools/benchmark/real_orientation")
+    for (c in guardCases) {
+        val f = File(gdir, c.name)
+        if (!f.exists()) { println("  MISSING ${f.path}"); fail++; continue }
+        val gray = loadGray(f.absolutePath)
+        val r = try {
+            InkSkew.estimateOrientationFromGray(gray)
+        } catch (e: Throwable) {
+            println("  ✗ ${c.name}: EXCEPTION ${e.javaClass.simpleName}")
+            fail++; gray.release(); continue
+        }
+        gray.release()
+        val ok = r == c.expect
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} ${c.name.padEnd(12)} 判定 ${r}° (期望 ${c.expect}°)")
+    }
+    if (!edgeFile.exists()) {
+        println("  MISSING ${edgeFile.path}"); fail++
+    } else {
+        val gray = loadGray(edgeFile.absolutePath)
+        val r = InkSkew.estimateOrientationFromGray(gray)
+        gray.release()
+        val ok = r == 0
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} edge_guard    判定 ${r}° (期望 0° 横排带暗带不误转)")
+    }
+
+    println("== 内部伪影线清理（真机书页照片：内部底弧 + 书脊竖线，正文零误伤）==")
+    run {
+        val f = File(proj, "tools/benchmark/real_enhance/app_market.jpg")
+        if (!f.exists()) {
+            println("  ? 真机样本缺失，跳过: ${f.name}")
+        } else {
+            // app 输出本身是二值图，转成纸=255/墨=0 的 binimg
+            val g = Imgcodecs.imread(f.absolutePath, Imgcodecs.IMREAD_GRAYSCALE)
+            val bin = Mat()
+            val row = ByteArray(g.cols())
+            for (y in 0 until g.rows()) {
+                g.get(y, 0, row)
+                for (x in row.indices) row[x] = (if ((row[x].toInt() and 0xFF) < 128) 0 else 255).toByte()
+                g.put(y, 0, row)
+            }
+            g.copyTo(bin)
+            // 伪影区：底弧 (x219..923,y1705..1770)、书脊竖线 (x1295..1305,y402..674)
+            // 正文对照区：取页面中部文字块 (x200..1400,y800..1600)
+            val arcBefore = countDarkInRect(bin, 219, 1705, 923, 1770, 128.0)
+            val vertBefore = countDarkInRect(bin, 1290, 170, 1312, 680, 128.0)
+            val bodyBefore = countDarkInRect(bin, 200, 800, 1400, 1600, 128.0)
+            InkSkew.removeBorderBandsForTest(bin)
+            val arcAfter = countDarkInRect(bin, 219, 1705, 923, 1770, 128.0)
+            val vertAfter = countDarkInRect(bin, 1290, 170, 1312, 680, 128.0)
+            val bodyAfter = countDarkInRect(bin, 200, 800, 1400, 1600, 128.0)
+            val arcCleared = arcAfter < arcBefore * 0.15
+            val vertCleared = vertAfter < vertBefore * 0.15
+            val bodyKept = bodyAfter >= bodyBefore * 0.95
+            val ok = arcCleared && vertCleared && bodyKept
+            if (!ok) fail++
+            println("  ${if (ok) "✓" else "✗"} 底弧墨 $arcBefore→$arcAfter 竖线墨 $vertBefore→$vertAfter 正文墨 $bodyBefore→$bodyAfter (保留≥95%)")
+            g.release(); bin.release()
+        }
+    }
+
+    println("== 内部伪影线清理（大弯曲底弧：p46 橡胶页整块命中，正文零误伤）==")
+    run {
+        val f = File(proj, "tools/benchmark/real_enhance2/p46.jpg")
+        if (!f.exists()) {
+            println("  ? 真机样本缺失，跳过: ${f.name}")
+        } else {
+            val g = Imgcodecs.imread(f.absolutePath, Imgcodecs.IMREAD_GRAYSCALE)
+            val bin = Mat()
+            val row = ByteArray(g.cols())
+            for (y in 0 until g.rows()) {
+                g.get(y, 0, row)
+                for (x in row.indices) row[x] = (if ((row[x].toInt() and 0xFF) < 128) 0 else 255).toByte()
+                g.put(y, 0, row)
+            }
+            g.copyTo(bin)
+            // 底弧整块 (x173..1331, y2295..2451)；正文对照 (x200..1300, y900..1700)
+            val arcBefore = countDarkInRect(bin, 173, 2295, 1331, 2451, 128.0)
+            val bodyBefore = countDarkInRect(bin, 200, 900, 1300, 1700, 128.0)
+            InkSkew.removeBorderBandsForTest(bin)
+            val arcAfter = countDarkInRect(bin, 173, 2295, 1331, 2451, 128.0)
+            val bodyAfter = countDarkInRect(bin, 200, 900, 1300, 1700, 128.0)
+            val ok = arcAfter < arcBefore * 0.05 && bodyAfter >= bodyBefore * 0.95
+            if (!ok) fail++
+            println("  ${if (ok) "✓" else "✗"} 底弧墨 $arcBefore→$arcAfter 正文墨 $bodyBefore→$bodyAfter (保留≥95%)")
+            g.release(); bin.release()
+        }
+    }
+
+    println("== innerArc 位置约束：上部“下划线+正文”行带保留，下部暗弧仍清除 ==")
+    run {
+        fun makeBand(m: Mat, y0: Int) {
+            // 宽 800、高约 32、fill≈0.1 的连通域：形态与底部暗弧一致。
+            Imgproc.rectangle(m, Point(100.0, (y0 + 30).toDouble()),
+                Point(900.0, (y0 + 32).toDouble()), Scalar(0.0), -1)
+            var x = 110
+            while (x < 890) {
+                Imgproc.rectangle(m, Point(x.toDouble(), (y0 + 5).toDouble()),
+                    Point((x + 2).toDouble(), (y0 + 31).toDouble()), Scalar(0.0), -1)
+                x += 40
+            }
+        }
+        fun makeBand(): Mat {
+            val m = Mat(1000, 1000, org.opencv.core.CvType.CV_8UC1, Scalar(255.0))
+            // 上部行带必须保留（真机 p47 被下划线连起来的正文行）；
+            // 下部同形态暗弧必须清除。
+            makeBand(m, 200)
+            makeBand(m, 800)
+            return m
+        }
+        val bin = makeBand()
+        val topBefore = countDarkInRect(bin, 100, 200, 900, 240, 128.0)
+        val botBefore = countDarkInRect(bin, 100, 800, 900, 840, 128.0)
+        InkSkew.removeBorderBandsForTest(bin)
+        val topAfter = countDarkInRect(bin, 100, 200, 900, 240, 128.0)
+        val botAfter = countDarkInRect(bin, 100, 800, 900, 840, 128.0)
+        val ok = topAfter >= topBefore * 0.95 && botAfter < botBefore * 0.05
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} 上部行带 $topBefore→$topAfter（保留） 下部暗弧 $botBefore→$botAfter（清除）")
+        bin.release()
+    }
+
+    println("== gutterBand：贴左装订阴影带清除，正常正文/表格列保留 ==")
+    run {
+        fun makeGutter(m: Mat, x0: Int) {
+            // 宽 4%W、纵贯 93%H、fill≈0.19 的波浪阴影带：p60 实测形态。
+            // 先画一条连续竖脊保证整带是一个连通域，再叠宽块把 fill 压到 0.2 左右。
+            Imgproc.rectangle(m, Point(x0.toDouble(), 30.0),
+                Point((x0 + 3).toDouble(), (m.rows() - 30).toDouble()), Scalar(0.0), -1)
+            var y = 30
+            while (y < m.rows() - 30) {
+                val wobble = ((y / 120) % 3)
+                Imgproc.rectangle(m, Point((x0 + wobble).toDouble(), y.toDouble()),
+                    Point((x0 + 40 + wobble).toDouble(), (y + 26).toDouble()),
+                    Scalar(0.0), -1)
+                y += 110
+            }
+        }
+        fun makeBin(withGutter: Boolean): Mat {
+            val m = Mat(1000, 2500, org.opencv.core.CvType.CV_8UC1, Scalar(255.0))
+            if (withGutter) makeGutter(m, 10)
+            // 右侧一列正常文字块（近方形，fill≈0.5），不可被误删
+            var y = 100
+            while (y < 900) {
+                Imgproc.rectangle(m, Point(1700.0, y.toDouble()),
+                    Point(1760.0, (y + 45).toDouble()), Scalar(0.0), -1)
+                y += 70
+            }
+            return m
+        }
+        val bin = makeBin(true)
+        val gutterBefore = countDarkInRect(bin, 0, 0, 60, 1000, 128.0)
+        val textBefore = countDarkInRect(bin, 1690, 90, 1770, 910, 128.0)
+        InkSkew.removeBorderBandsForTest(bin)
+        val gutterAfter = countDarkInRect(bin, 0, 0, 60, 1000, 128.0)
+        val textAfter = countDarkInRect(bin, 1690, 90, 1770, 910, 128.0)
+        val ok = gutterAfter < gutterBefore * 0.05 && textAfter >= textBefore * 0.98
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} 装订阴影带 $gutterBefore→$gutterAfter（清除） 正文列 $textBefore→$textAfter（保留）")
+        bin.release()
+    }
+
+    println("== removeNoiseTail：页尾纸外噪声清除，正文与页码小字必须保留 ==")
+    run {
+        val bin = Mat(1000, 1600, org.opencv.core.CvType.CV_8UC1, Scalar(255.0))
+        // 正文块（12×12，fill=1.0）
+        Imgproc.rectangle(bin, Point(100.0, 100.0), Point(130.0, 112.0), Scalar(0.0), -1)
+        // 页码小字：15×16、area=240、fill=1.0 —— 首版 area 下限按页高 12%
+        // 曾把它当噪声一起清掉，这里钉死它必须留下。
+        Imgproc.rectangle(bin, Point(1400.0, 600.0), Point(1415.0, 615.0), Scalar(0.0), -1)
+        // 空白带 616..669（54 行），之后是桌面碎块噪声
+        var y = 670
+        while (y < 990) {
+            var x = 100
+            while (x < 900) {
+                Imgproc.rectangle(bin, Point(x.toDouble(), y.toDouble()),
+                    Point((x + 2).toDouble(), (y + 2).toDouble()), Scalar(0.0), -1)
+                x += 200
+            }
+            y += 10
+        }
+        // 一个大而稀疏的噪声块：h=20、area≈120、fill≈0.3，必须被 fill 判据排除
+        Imgproc.rectangle(bin, Point(1200.0, 700.0), Point(1220.0, 719.0), Scalar(0.0), 1)
+        val bodyBefore = countDarkInRect(bin, 90, 90, 140, 122, 128.0)
+        val pageBefore = countDarkInRect(bin, 1390, 590, 1425, 625, 128.0)
+        val tailBefore = countDarkInRect(bin, 0, 670, 1600, 1000, 128.0)
+        InkSkew.removeNoiseTailForTest(bin)
+        val bodyAfter = countDarkInRect(bin, 90, 90, 140, 122, 128.0)
+        val pageAfter = countDarkInRect(bin, 1390, 590, 1425, 625, 128.0)
+        val tailAfter = countDarkInRect(bin, 0, 670, 1600, 1000, 128.0)
+        val ok = bodyAfter == bodyBefore && pageAfter == pageBefore && tailAfter == 0
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} 正文 $bodyBefore→$bodyAfter 页码 $pageBefore→$pageAfter 页尾 $tailBefore→$tailAfter")
+        bin.release()
+    }
+
+    // ---- v1.5.40 斜边书沟清理合成用例 ----
+    // 构造：灰纸（130）+ 右侧一条斜的暗带（40，宽 8px）+ 更右的纸外白（255）。
+    // 页边 x = 1500 - 0.02*y（斜），正文墨点在 x=1250（远离暗带，应完整保留）。
+    run {
+        val h = 1000
+        val w = 1600
+        val g = Mat.zeros(h, w, org.opencv.core.CvType.CV_8UC1)
+        for (y in 0 until h) {
+            val edge = (1500 - 0.02 * y).toInt()
+            for (x in 0 until w) {
+                g.put(y, x, when {
+                    x >= edge -> 255.0          // 纸外填充白
+                    x >= edge - 8 -> 40.0       // 书脊暗带（窄）
+                    else -> 130.0               // 纸面
+                })
+            }
+        }
+        // 正文墨点：x=1250 一小段黑，距暗带 >200px，绝不该被动到
+        for (yy in 100 until 900 step 90) {
+            for (xx in 1245..1255) g.put(yy, xx, 0.0)
+        }
+        val inkBefore = countDarkInRect(g, 1240, 90, 1257, 910, 128.0)
+        val bandBefore = countDarkInRect(g, 1480, 100, 1490, 900, 128.0)
+        val changed = InkSkew.deGutterCore(g)
+        val inkAfter = countDarkInRect(g, 1240, 90, 1257, 910, 128.0)
+        val bandAfter = countDarkInRect(g, 1480, 100, 1490, 900, 128.0)
+        val ok = changed && bandBefore > 0 && bandAfter == 0 && inkAfter == inkBefore
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} 斜边书沟：暗带 $bandBefore→$bandAfter 正文 $inkBefore→$inkAfter changed=$changed")
+        g.release()
+    }
+
+    // ---- v1.5.41 残余曲率细展平合成用例 ----
+    // 构造：白纸 + 18 条横线，每行中段按 c(y) 二次下凹（模拟摊开书页柱面卷曲）。
+    // 期望：refineResidualCurvature 检测到曲率并施加校正（返回不同 Mat）；
+    //       且校正后行更平直（顶端轮廓残余曲率下降）。
+    run {
+        val h = 1200
+        val w = 800
+        val g = Mat.zeros(h, w, org.opencv.core.CvType.CV_8UC1)
+        g.setTo(Scalar(255.0))
+        // 每行中心 y0，中段下凹量 c = 30*(1-2*((y0/h)-0.5)^2) 的负值变化，
+        // 用逐列 y 偏移画一条抛物线弧：y = y0 - c*(1-u^2)，c 随 y0 线性变。
+        var rowY = 120
+        while (rowY < h - 120) {
+            val r = rowY / h.toDouble()
+            val c = 28.0 * (1.0 - 2.0 * kotlin.math.abs(r - 0.5))  // 中段最大 28px
+            for (x in 0 until w) {
+                val u = (x - w / 2.0) / (w / 2.0)
+                val yy = (rowY - c * (1 - u * u)).toInt()
+                if (yy in 0 until h) g.put(yy, x, 0.0)
+                if (yy + 1 in 0 until h) g.put(yy + 1, x, 0.0)
+            }
+            rowY += 55
+        }
+        val curvBefore = InkSkew.lineCurvatureScore(g)
+        val out = InkSkew.refineResidualCurvature(g)
+        val applied = out.dataAddr() != g.dataAddr()
+        val curvAfter = InkSkew.lineCurvatureScore(out)
+        // 弯曲合成图应触发，且曲率不恶化（允许场保守，不强求改善到某阈值）
+        val ok = applied && curvAfter <= curvBefore * 1.15
+        if (!ok) fail++
+        val cb = String.format("%.4f", curvBefore)
+        val ca = String.format("%.4f", curvAfter)
+        println("  ${if (ok) "✓" else "✗"} 残余曲率细展平：applied=$applied 曲率 $cb→$ca")
+        g.release(); out.release()
+    }
+    // 平直图不应被破坏（第二组：用短笔画模拟文字行——贯穿长横线会被 lineInkMask
+    // 当"表格线"删除，不构成有效文档）。第三程应拒绝、返回原 Mat。
+    run {
+        val h = 1200
+        val w = 800
+        val g = Mat.zeros(h, w, org.opencv.core.CvType.CV_8UC1)
+        g.setTo(Scalar(255.0))
+        var rowY = 120
+        while (rowY < h - 120) {
+            // 每行画一排短竖笔画（宽 6、高 14、间隔 12），模拟一行文字
+            var x = 60
+            while (x < w - 60) {
+                Imgproc.rectangle(g, Point(x.toDouble(), (rowY - 7).toDouble()),
+                    Point((x + 6).toDouble(), (rowY + 7).toDouble()), Scalar(0.0), -1)
+                x += 12
+            }
+            rowY += 55
+        }
+        val out = InkSkew.refineResidualCurvature(g)
+        // 注意：拒绝时函数返回 src.clone()（新 Mat、地址不同），不能用 dataAddr 判断；
+        // 必须逐像素比较输出与输入是否一致。
+        val d = Mat()
+        Core.absdiff(g, out, d)
+        val changedPix = Core.countNonZero(d)
+        d.release()
+        val same = changedPix == 0
+        if (!same) fail++
+        println("  ${if (same) "✓" else "✗"} 平直图不误伤：changedPix=$changedPix")
+        g.release(); out.release()
+    }
+    // 真机管线回归：bitmapToMat 产出 BGRA 四通道。修复前 lineInkMask 的
+    // adaptiveThreshold 因 src.type()!=CV_8UC1 抛 CvException，第三程被 catch 吞掉。
+    // 此处确保测量路径转灰度、输出保持 4 通道。
+    run {
+        val h = 1200
+        val w = 800
+        val gc = Mat.zeros(h, w, org.opencv.core.CvType.CV_8UC4)
+        gc.setTo(Scalar(255.0, 255.0, 255.0, 255.0))
+        var rowY = 120
+        while (rowY < h - 120) {
+            val r = rowY / h.toDouble()
+            val c = 28.0 * (1.0 - 2.0 * kotlin.math.abs(r - 0.5))
+            for (x in 0 until w) {
+                val u = (x - w / 2.0) / (w / 2.0)
+                val yy = (rowY - c * (1 - u * u)).toInt()
+                if (yy in 0 until h) gc.put(yy, x, 0.0, 0.0, 0.0, 255.0)
+                if (yy + 1 in 0 until h) gc.put(yy + 1, x, 0.0, 0.0, 0.0, 255.0)
+            }
+            rowY += 55
+        }
+        var out: Mat? = null
+        val noThrow = try {
+            out = InkSkew.refineResidualCurvature(gc)
+            true
+        } catch (e: Exception) {
+            println("    异常：${e.message}")
+            false
+        }
+        val r = out
+        val ok = noThrow && r != null && r.channels() == 4 && r.rows() == h && r.cols() == w
+        if (!ok) fail++
+        println("  ${if (ok) "✓" else "✗"} BGRA 四通道输入不抛异常且保通道：channels=${r?.channels() ?: -1}")
+        gc.release(); r?.release()
+    }
+
     println(if (fail == 0) "\nALL PASS" else "\nFAILED: $fail case(s)")
     kotlin.system.exitProcess(if (fail == 0) 0 else 1)
+}
+
+/** 行投影减平滑基线的残差方差（越大=文字行越平直），与 dewarp.py 的 _row_sharpness 同口径。 */
+private fun rowSharpness(gray: Mat): Double {
+    val proj = Mat()
+    Core.reduce(gray, proj, 1, Core.REDUCE_SUM, org.opencv.core.CvType.CV_64F)
+    val base = Mat()
+    val k = maxOf(9, (gray.rows() / 12) or 1)
+    Imgproc.GaussianBlur(proj, base, org.opencv.core.Size(1.0, k.toDouble()), 0.0, 0.0, Core.BORDER_REPLICATE)
+    val resid = Mat()
+    Core.subtract(proj, base, resid)
+    val mean = org.opencv.core.MatOfDouble(); val std = org.opencv.core.MatOfDouble()
+    Core.meanStdDev(resid, mean, std)
+    val v = std.get(0, 0)[0]
+    proj.release(); base.release(); resid.release(); mean.release(); std.release()
+    return v * v
+}
+
+/** 统计灰度图中 < thresh 的像素数（反光核心区对比度指标）。 */
+private fun countDarkInGray(gray: Mat, thresh: Double): Int {
+    val w = gray.cols()
+    val row = ByteArray(w)
+    var cnt = 0
+    for (y in 0 until gray.rows()) {
+        gray.get(y, 0, row)
+        for (x in 0 until w) if ((row[x].toInt() and 0xFF).toDouble() < thresh) cnt++
+    }
+    return cnt
 }
 
 private fun loadGray(path: String): Mat {

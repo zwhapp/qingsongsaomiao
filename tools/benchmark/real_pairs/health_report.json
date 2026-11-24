@@ -1,0 +1,30 @@
+{
+  "dataset_id": "qss-real-orig-wps-pairs-v1",
+  "n": 13,
+  "scene_distribution": {
+    "书脊弯折": 2,
+    "图表": 1,
+    "清晰印刷": 3,
+    "复杂版面": 1,
+    "反光": 1,
+    "表格": 2,
+    "纯正文": 2,
+    "未标注": 1
+  },
+  "confidence_distribution": {
+    "strong": 9,
+    "weak": 4
+  },
+  "manual_transcript": {
+    "filled": 4,
+    "drafts": 13,
+    "total": 13,
+    "usable_as_cer_denominator": 4
+  },
+  "duplicate_hashes": 0,
+  "warnings": [
+    "样本仅 13 组，远低于数据驱动训练起步规模(历史 1600 对)，只适合做评测/验证。",
+    "人工转录覆盖 31%，只有已转录的 4 组能当绝对 CER 分母。"
+  ],
+  "verdict": "可用于评测/相对对比"
+}

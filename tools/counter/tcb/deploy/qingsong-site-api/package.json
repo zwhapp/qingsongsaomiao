@@ -1,0 +1,10 @@
+{
+  "name": "qingsong-site-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "轻松扫描落地页数据接口：浏览量/下载统计、GitHub Releases 版本同步、留言板",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.18.7"
+  }
+}

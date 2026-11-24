@@ -1,0 +1,45 @@
+{
+ "rows": [
+  {
+   "id": "pair10",
+   "scene": "bent",
+   "gt_chars": 470,
+   "orig_ocr_chars": 159,
+   "wps_ocr_chars": 470,
+   "orig_cer": 0.662,
+   "wps_cer": 0.004,
+   "delta": 0.657
+  },
+  {
+   "id": "pair11",
+   "scene": "table",
+   "gt_chars": 924,
+   "orig_ocr_chars": 939,
+   "wps_ocr_chars": 939,
+   "orig_cer": 0.395,
+   "wps_cer": 0.326,
+   "delta": 0.069
+  },
+  {
+   "id": "pair12",
+   "scene": "text",
+   "gt_chars": 548,
+   "orig_ocr_chars": 541,
+   "wps_ocr_chars": 543,
+   "orig_cer": 0.044,
+   "wps_cer": 0.044,
+   "delta": 0.0
+  },
+  {
+   "id": "pair13",
+   "scene": "glare",
+   "gt_chars": 542,
+   "orig_ocr_chars": 205,
+   "wps_ocr_chars": 540,
+   "orig_cer": 0.625,
+   "wps_cer": 0.037,
+   "delta": 0.589
+  }
+ ],
+ "note": "rapidocr CER, not app output; gt=AI读图+用户确认非双盲"
+}

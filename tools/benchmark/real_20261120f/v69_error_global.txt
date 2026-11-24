@@ -1,0 +1,8 @@
+java.io.FileNotFoundException: scanin/p61.jpg
+	at android.content.res.AssetManager.nativeOpenAsset(Native Method)
+	at android.content.res.AssetManager.open(AssetManager.java:985)
+	at android.content.res.AssetManager.open(AssetManager.java:962)
+	at com.openscan.docscan.DebugScanActivity.onCreate$lambda$11(DebugScanActivity.kt:82)
+	at com.openscan.docscan.DebugScanActivity.$r8$lambda$vaMpN9_dcRoCKhGjdK9aOk9FKS4(Unknown Source:0)
+	at com.openscan.docscan.DebugScanActivity$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.lang.Thread.run(Thread.java:1012)

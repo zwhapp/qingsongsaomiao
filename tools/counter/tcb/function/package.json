@@ -1,0 +1,9 @@
+{
+  "name": "qingsong-dl-counter",
+  "version": "1.0.0",
+  "description": "轻松扫描 APK 下载计数器 - 腾讯云开发(TCB) 云函数",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^2.6.0"
+  }
+}

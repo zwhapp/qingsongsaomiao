@@ -1,0 +1,36 @@
+{
+  "serial": "192.168.0.110:37759",
+  "pk": "com.openscan.docscan",
+  "mode": "灰度",
+  "resolution": "ULTRA/4000",
+  "pages": [
+    {
+      "page": 1,
+      "pair": "pair10",
+      "file": "page_001.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_001.jpg",
+      "sha256": "fdcf810aa06057f633d3c764f37fe8a939043268bea388aacf7e9574eb4d251c"
+    },
+    {
+      "page": 2,
+      "pair": "pair11",
+      "file": "page_002.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_002.jpg",
+      "sha256": "747588c3d45ff8866cb773f3a89f7590f577be7526369b044a8a7e52e60923e9"
+    },
+    {
+      "page": 3,
+      "pair": "pair12",
+      "file": "page_003.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_003.jpg",
+      "sha256": "8dba822745402b7d26c0302ff130757d5a097ac490a40cbcbff99565952cd882"
+    },
+    {
+      "page": 4,
+      "pair": "pair13",
+      "file": "page_004.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_004.jpg",
+      "sha256": "dde41dd93b89563b1a0f12ef7628b8c4f871eb0d2d2d86a9f2e3287340e288fa"
+    }
+  ]
+}

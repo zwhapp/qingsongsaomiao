@@ -9,6 +9,18 @@ import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 
 /**
+ * 反光抑制结果（P0）。[applied]=是否实际改动了图像；其余为诊断字段，
+ * 供 UI/自检展示"检测到高光占比、重映射跨度、回退原因"。
+ */
+data class GlareInfo(
+    val applied: Boolean,
+    val frac: Double = 0.0,
+    val remapRange: Double = 0.0,
+    val inkFrac: Double = 0.0,
+    val skip: String = ""
+)
+
+/**
  * 扫描增强：去阴影、黑白二值化、灰度增强。
  *
  * 核心思路是"背景估计 + 光照归一分除"，这也是商业扫描 App 去阴影的通用做法：
@@ -45,7 +57,7 @@ object ScanEnhancer {
      * @param mode      目标效果
      * @return 处理后的位图，新对象，调用方负责回收
      */
-    fun enhance(src: Bitmap, mode: Mode): Bitmap {
+    fun enhance(src: Bitmap, mode: Mode, doGlare: Boolean = true): Bitmap {
         if (mode == Mode.ORIGINAL) return applySimpleContrast(src)
 
         val rgba = Mat()
@@ -57,6 +69,20 @@ object ScanEnhancer {
         try {
             Utils.bitmapToMat(src, rgba)
             Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
+
+            // v1.5.31：判据页面是否"清晰且均匀"。必须在反光抑制之前读原始 bgr ——
+            // 抑制会削掉高光、改变灰度分布。只对 BW 模式生效。
+            val sharpPage = mode == Mode.BLACK_WHITE && isSharpCleanPage(bgr)
+
+            // P0 反光抑制：必须在除法去阴影之前做 —— 高光是加性饱和，
+            // 除法（乘性模型）救不回被冲淡的墨，只会把整片高光一起抬亮。
+            // 纯 CV、无 OCR 闭环；未检测到可信高光时是恒等变换。
+            // ★ v1.5.31 精调：清晰页的高光重映射会把纸灰 200 压到 151（p59
+            // 实测 lo=166/hi=246），相当于全页二次加暗。薄宋体的横细线被
+            // Sauvola 闭包整体长粗，OCR 反而出错（"盐类"→"益类"、
+            // "持续被腐蚀"→"特续校鸡蚀"）。清晰页本就没有信息丢失型高光，
+            // 直接跳过抑制，保留原始灰度分层，笔画恢复 WPS 的细宋体观感。
+            if (doGlare && !sharpPage) suppressGlareCore(bgr)
 
             estimateBackground(bgr, background)
 
@@ -98,9 +124,18 @@ object ScanEnhancer {
                 }
                 Mode.BLACK_WHITE -> {
                     val gray = Mat()
-                    Imgproc.cvtColor(normalized, gray, Imgproc.COLOR_BGR2GRAY)
-                    liftPaperWhiteGray(gray)
-                    binarizeBlackWhite(gray, gray)
+                    if (sharpPage) {
+                        // v1.5.30 高对比清晰页：跳过激进去阴影（背景除法+二级平坦化
+                        // 会把本已清晰的文字对比压失真），v1.5.31 连高光重映射一起
+                        // 跳过，直接用原始灰度做 Sauvola，并用更严格的弱阈值收住
+                        // 闭包，保住细宋体的横细竖粗。
+                        Imgproc.cvtColor(bgr, gray, Imgproc.COLOR_BGR2GRAY)
+                        binarizeBlackWhite(gray, gray, SHARP_K_WEAK)
+                    } else {
+                        Imgproc.cvtColor(normalized, gray, Imgproc.COLOR_BGR2GRAY)
+                        liftPaperWhiteGray(gray)
+                        binarizeBlackWhite(gray, gray)
+                    }
                     Imgproc.cvtColor(gray, normalized, Imgproc.COLOR_GRAY2BGR)
                     gray.release()
                 }
@@ -135,6 +170,36 @@ object ScanEnhancer {
         } finally {
             rgba.release(); bgr.release(); background.release(); normalized.release()
             kernel?.release()
+        }
+    }
+
+    /**
+     * 高对比清晰页判据（v1.5.30）：拍摄清晰、纸面均匀的印刷页（尤其细宋体），
+     * 激进去阴影（背景除法 + 二级平坦化）会把本已清晰的文字对比压失真，
+     * Sauvola 闭包随即把细笔画长粗成黑体（真机 p59：CER 0.094、字 410/439；
+     * 跳过去阴影直接二值化可达 CER 0.009、字 437/439，视觉等同 WPS 细宋体）。
+     *
+     * 判据用缩略图灰度标准差：清晰页文字/背景分离度高 → std 大。实测
+     * （4000 档 preenh 缩到 200 宽）：清晰页 27.7，一般/阴影页 21~24。
+     * 取 [SHARP_STD_MIN] 作门槛；只有超过它才走快速通道，避免误伤暗光/阴影页。
+     */
+    private fun isSharpCleanPage(src: Mat): Boolean {
+        val small = Mat()
+        val gray = Mat()
+        try {
+            Imgproc.resize(src, small, Size(200.0, 200.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            Imgproc.cvtColor(small, gray, Imgproc.COLOR_BGR2GRAY)
+            val std = org.opencv.core.MatOfDouble()
+            val avg = org.opencv.core.MatOfDouble()
+            Core.meanStdDev(gray, avg, std)
+            val s = std.toArray()
+            val a = avg.toArray()
+            val sharp = s.isNotEmpty() && a.isNotEmpty() &&
+                s[0] >= SHARP_STD_MIN && a[0] >= SHARP_LUM_MIN
+            std.release(); avg.release()
+            return sharp
+        } finally {
+            small.release(); gray.release()
         }
     }
 
@@ -287,8 +352,10 @@ object ScanEnhancer {
      *
      * @param gray 输入灰度图（8U）
      * @param out  输出二值图（8U，纸面 255 / 墨迹 0），可与 gray 同一对象
+     * @param kWeak 弱阈值系数。清晰细笔画页用较小值（如 0.08）防止闭包把笔画长粗；
+     *              默认 [BIN_K_WEAK] 适配一般拍摄页。
      */
-    fun binarizeBlackWhite(gray: Mat, out: Mat) {
+    fun binarizeBlackWhite(gray: Mat, out: Mat, kWeak: Double = BIN_K_WEAK) {
         val g32 = Mat()
         gray.convertTo(g32, org.opencv.core.CvType.CV_32F)
 
@@ -322,7 +389,7 @@ object ScanEnhancer {
 
             // T(k) = mean*(1-k) + mean*std*k/R
             sauvolaThreshold(mean, std, tStrong, BIN_K_STRONG)
-            sauvolaThreshold(mean, std, tWeak, BIN_K_WEAK)
+            sauvolaThreshold(mean, std, tWeak, kWeak)
 
             // strong / weak：g < T 即墨（compare/CMP_LT 输出 0/255）
             Core.compare(g32, tStrong, strong, Core.CMP_LT)
@@ -339,8 +406,13 @@ object ScanEnhancer {
         try {
             strong.copyTo(seed)
             var prevCount = -1
-            // 上限 64 轮：断裂 1~3px 时通常 <10 轮收敛；countNonZero 停滞即提前退出
-            for (i in 0 until 64) {
+            // ★ v1.5.47：上限从 64 轮收紧到 2 轮。原上限会把「弱阈值 ∩ 强种子邻域」
+            //   沿纸面灰度一路传播：右侧装订阴影处的纸灰虽高于强阈值，却低于弱
+            //   阈值，64 轮后整条暗带被判成墨（真机 p2 吞掉每行最后一字）。
+            //   字内 1~2px 断笔只需 1~2 轮即可缝合；实测 2 轮与 64 轮的目标行
+            //   rms 完全相同（14.39），但右侧带墨占比 13.76%→11.33%，
+            //   肉眼 A/B 黑楔消失、行末最后一字完整。
+            for (i in 0 until 2) {
                 Imgproc.dilate(seed, grown, kernel)
                 Core.min(grown, weak, grown)   // 0/255 掩膜的 min 即按位与
                 val cnt = Core.countNonZero(grown)
@@ -406,6 +478,17 @@ object ScanEnhancer {
         //   3. 面积 ≥ 0.5% 画幅。
         removeBorderBands(out)
 
+        // ★ v1.5.35（真机 p61 对拍 WPS 两轮反馈"顶部仍有乱纹"）：乱纹清理必须
+        // 在桥接 close **之前**执行。v70 的实机输出证明：3×3 close 把顶部乱纹与
+        // 首行正文粘连成一个巨型连通域（实测 2171×320px、面积 11.8 万），旧的
+        // 「行带」判据面对合并后的大块只能见 h=318/墨占比 0.215 → STOP，零清理。
+        // 在 close 之前乱纹仍是独立小 CC，按形状判据可精准擦除。详见注释。
+        removeSpeckleRows(out)
+
+        // 页尾纸外桌面乱纹清理（v1.5.38）：先定最后一个文字样 CC，空白带之后
+        // 的稀疏碎块整片涂白，恢复 WPS 那种干净页脚。必须在桥接之前执行。
+        removeNoiseTail(out)
+
         // 墨内微隙桥接（v1.5.9）：墨极性 3×3 close 只填墨内部的 1~2px 空隙，
         // 对细笔画的断裂是"缝合"而不是"删除"（纸极性 close 会删细线，极性
         // 不能反）。随后重做 CC 去噪清掉桥接引入的噪点粘连。
@@ -414,6 +497,10 @@ object ScanEnhancer {
         val bridgeInk = Mat()
         try {
             Core.bitwise_not(out, bridgeInk)
+            // ★ v1.5.47：桥接核仍用椭圆 3×3。试过矩形 4×4：对大字号页能把
+            //   量尺 rms 14.4→10.4，但在 jvmcheck 的密集小字样本上把相邻字
+            //   粘成一团（CC 1449→741、765→457，跌出 ±20% 基线），
+            //   违反「不伤字形」铁律，故不落地。
             val k3 = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(3.0, 3.0))
             try {
                 Imgproc.morphologyEx(bridgeInk, bridgeInk, Imgproc.MORPH_CLOSE, k3)
@@ -443,8 +530,25 @@ object ScanEnhancer {
         try {
             Core.bitwise_not(binimg, ink)   // 墨=255
             val n = Imgproc.connectedComponentsWithStats(ink, labels, stats, centroids)
+
+            // 典型字高（v1.5.26）：取所有"像字"连通域高度的中位数。用于区分
+            // 单个汉字（宽高约 0.8~1.3×medH）和页面下缘外的背景暗块（≥1.5×）。
+            val heights = ArrayList<Double>()
+            for (i in 1 until n) {
+                val a = stats.get(i, 4)[0]
+                val ch = stats.get(i, 3)[0]
+                if (a >= 60.0 && ch >= h * 0.004 && ch <= h * 0.08) heights.add(ch)
+            }
+            val medH = if (heights.size >= 12) {
+                heights.sort()
+                heights[heights.size / 2]
+            } else 0.0
+
             val remove = BooleanArray(n)
             var any = false
+            // 顶部书脊暗带的下沿（v1.5.36）：带内的横向短划多为**独立**小 CC，
+            // 只删大边框会留下满屏乱纹。命中 topBand 后把整条带自顶向下全清。
+            var topBandBottom = 0
             for (i in 1 until n) {
                 // stats 列：0=LEFT 1=TOP 2=WIDTH 3=HEIGHT 4=AREA
                 val x = stats.get(i, 0)[0]
@@ -453,16 +557,93 @@ object ScanEnhancer {
                 val ch = stats.get(i, 3)[0]
                 val area = stats.get(i, 4)[0]
                 val touches = x == 0.0 || y == 0.0 || x + cw >= w || y + ch >= h
+                val fill = if (cw > 0.0 && ch > 0.0) area / (cw * ch) else 1.0
+
+                // 页面下缘外的背景暗块（v1.5.26）：书页弯曲/相邻页在二值图里
+                // 形成**不贴画幅边**的近方形大块，旧的 bottomArc 只管贴边薄弧，
+                // innerArc 又要求宽 ≥20%画幅，两者都漏。真机形态（work 输出尺度）：
+                //   p36 右下 L 形块 135×121（字高 58 的 2.3×）；
+                //   p46 左下撕裂块 137×257、中间碎块 197×154 / 84×111（字高 65）。
+                // 单个汉字宽高都是 0.8~1.3×medH，页码块同样 ≤1.3×，
+                // 所以用 "宽或高 ≥1.5×medH 且块高 ≥1×medH" 可干净分开。
+                // 校验：2 张 WPS 黄金页 + 2 张小字号 text_photo 零误伤；
+                // 面积门槛不能降到 0.00012·wh —— 小字号页的标点会被误删。
+                // v1.5.26b 分档：扫描大图（字高 ≥30px）的页外碎片可能只有
+                //   半行字高（真机 p36 93×35，medH=58），放宽到 0.5×medH 才清得掉；
+                //   小字号图（medH<30）的标点正好落在这个区间，必须保持 1×medH，
+                //   同时面积门槛维持 0.0002，否则横排标点会被误删。
+                val largeType = medH >= 30.0
+                val minBlobH = if (largeType) 0.5 * medH else medH
+                val minBlobArea = w * h * if (largeType) 0.00012 else 0.0002
+                val bottomBlob = medH > 0.0 && y >= h * 0.85 &&
+                    kotlin.math.max(cw, ch) >= 1.5 * medH && ch >= minBlobH &&
+                    fill <= 0.60 && area >= minBlobArea
+                if (bottomBlob) {
+                    remove[i] = true
+                    any = true
+                    continue
+                }
+
+                // 内部细长伪影线（v1.5.23，真机书页照片）：弯曲书页的页边/书脊
+                // 被 quad 框进画面内部，二值化后成细长黑线，**不贴画幅边缘**，
+                // 旧判据因 touches=false 直接跳过。真机样本形态：
+                //   底弧 cw=44%W/ch=3%H/fill=0.17，紧贴最后一行正文上方；
+                //   书脊竖线 cw=10px/ch=14%H/fill=0.67。
+                // 正文不可能形成这种极端长宽比（字块 fill 0.41~0.78、近方形），
+                // 离线在 3 张 WPS 黄金正常页 0 误伤、真机样本精准命中 2 条。
+                // ★ 只清"独立连通域"的伪影线：与正文粘连的弧线（fill 更高、
+                //   已并入大字块）不动，避免伤字——那类须在几何裁边阶段根治。
+                // v1.5.24：大弯曲页的底弧整块高 6.3%H（弧两端下垂 + 中间污迹），
+                // 旧 5%H 上限漏检；放宽到 8%H 并按 fill≤0.22 收紧补偿。
+                // 校验：3 张 WPS 黄金页仍 0 命中，p46 橡胶页 22614px 底弧整块命中。
+                // v1.5.27：innerArc 必须限定在页面下部。真机 p47（合同扫描件）
+                // 的正文行带被手写波浪下划线连成一个 1846×154、fill=0.17 的
+                // 连通域，形态与底部暗弧完全一致，旧规则整行删除造成大面积掉字。
+                // 正文行都在上部 2/3；底部暗弧/撕裂块在 y≥0.80H。取 0.70 兼顾。
+                val innerArc = !touches && y >= h * INNER_ARC_MIN_Y_RATIO &&
+                    cw >= w * 0.20 && ch <= h * 0.08 &&
+                    fill <= 0.22 && area >= w * h * 0.0005
+                val innerVert = !touches && ch >= h * 0.12 && cw <= w * 0.012 &&
+                    fill <= 0.85 && area >= w * h * 0.0003
+                // 贴左边缘的装订阴影带（v1.5.32，真机 p60）：弯曲书页的装订缝
+                // 在二值图里不是细线，而是一条 x≈0、宽 3~4%W、纵贯全页 93%H 的
+                // 低填充波浪带（实测 x=4/w=104/h=3733/fill=0.19，面积 0.76%画幅）。
+                // 旧 innerVert 要求 cw≤1.2%W，这类宽阴影带漏检；而 leftArc 又要求
+                // 贴边且 fill≤0.92 但 ch 无下限、会被正文误判风险限制不敢放宽。
+                // 本判据用「不贴边 + 纵贯 ≥30%H + 高宽比≥8 + 靠左 6%W + 低填充」
+                // 五重收紧：正文/表格/页码列都不可能同时满足（纵贯全页 + fill≤0.45）。
+                // 离线在 p36/p46/p47/p48/p58/p59 六页零命中，p60 精准命中 1 条。
+                val gutterBand = !touches && ch >= h * 0.30 && ch >= cw * 8.0 &&
+                    x <= w * 0.02 && x + cw <= w * 0.06 &&
+                    fill <= 0.45 && area >= w * h * 0.0001
+                if (innerArc || innerVert || gutterBand) {
+                    remove[i] = true
+                    any = true
+                    continue
+                }
+
                 if (!touches) continue
                 val horizontal = area >= w * h * 0.005 && cw >= w * 0.95 && ch >= h * 0.005
                 val vertical = area >= w * h * 0.005 && ch >= h * 0.95 && cw >= w * 0.005
+
+                // ★ v1.5.36（真机 p61 对拍 WPS 三轮"顶部乱纹"的根因）：原书页顶端
+                // 的书脊/封面暗带被 quad 框进画面，二值化后是一个贴顶边、横跨
+                // 94.6%W、高 8.4%H、fill 仅 0.167 的低填充巨型 CC，内部夹大量
+                // 横向短划 —— 这才是用户看到的"乱纹"，而非散落污渍。旧判据两
+                // 头落空：horizontal 要 ≥95%W（差 0.4%），topArc 要 ≤4%H（超
+                // 一倍）。补一条"贴顶 + 宽 ≥80%W + 厚 3%~15%H + 低填充 + 面积
+                // ≥0.4%画幅"判据。真文字行不可能连成横跨 80% 画幅的单一 CC；
+                // 灰底表头/整页插图填充率远高于 0.5。离线在桥接前执行点对 8 页
+                // 验证：p61 精准命中 1 条，p36/p46/p47/p48/p58/p59/p60 零命中。
+                val topBand = y == 0.0 && cw >= w * 0.80 &&
+                    ch >= h * 0.03 && ch <= h * 0.15 &&
+                    fill <= 0.50 && area >= w * h * 0.004
 
                 // 弯曲纸边残留的弧线/细边不需要横跨 95% 画幅。真机 WPS 对拍
                 // 样张中：顶弧仅 77% 宽/0.40% 面积、底弧 34% 宽/0.17%、
                 // 左边线 23% 高/0.055%，旧判据全部漏掉。补充"贴边 + 薄长 +
                 // 非实心"判据；fill≤92% 避免误删贴边实心表格线，正文的
                 // 独立字块也无法形成这种横跨 20% 画幅的单一连通域。
-                val fill = if (cw > 0.0 && ch > 0.0) area / (cw * ch) else 1.0
                 val curved = fill <= 0.92
                 val topArc = y == 0.0 && cw >= w * 0.20 && ch <= h * 0.04 &&
                     area >= w * h * 0.0005 && curved
@@ -472,15 +653,66 @@ object ScanEnhancer {
                     area >= w * h * 0.0002 && curved
                 val rightArc = x + cw >= w && ch >= h * 0.15 && cw <= w * 0.02 &&
                     area >= w * h * 0.0002 && curved
-                if (horizontal || vertical || topArc || bottomArc || leftArc || rightArc) {
+                if (horizontal || vertical || topBand || topArc || bottomArc ||
+                    leftArc || rightArc) {
                     remove[i] = true
                     any = true
+                    if (topBand) topBandBottom = maxOf(topBandBottom, (y + ch).toInt())
+                }
+            }
+
+            // 竖线碎片合并（v1.5.25）：书脊线常被文字行截断成几段，单段高度
+            // 不足 0.12H 而漏检。把 x 中心相近的独立窄竖条按高度累加，
+            // 总高 ≥ 0.12H 即整组清除（同页表格细线也被这样打断的可能性极低：
+            // 候选要求 fill ≤ 0.85 且宽 ≤ 1.2%W）。p36 真机样本：9x187 + 10x272
+            // → 合并 0.239H 整条清除；3 张 WPS 黄金页无任何窄竖条候选，零误伤。
+            run {
+                val cand = ArrayList<DoubleArray>()   // xCenter, y0, y1, idx
+                for (i in 1 until n) {
+                    // 已由 innerVert 单独判中的段也要收进候选：书脊线常只被
+                    // 判中较长的一段，剩下短的必须靠合并补齐，否则整条清不净。
+                    val x = stats.get(i, 0)[0]
+                    val y = stats.get(i, 1)[0]
+                    val cw = stats.get(i, 2)[0]
+                    val ch = stats.get(i, 3)[0]
+                    val area = stats.get(i, 4)[0]
+                    val touches = x == 0.0 || y == 0.0 || x + cw >= w || y + ch >= h
+                    if (touches) continue
+                    val fill = if (cw > 0.0 && ch > 0.0) area / (cw * ch) else 1.0
+                    if (cw <= w * 0.012 && fill <= 0.85 && ch >= h * 0.03 &&
+                        area >= w * h * 0.0001
+                    ) {
+                        cand.add(doubleArrayOf(x + cw / 2.0, y, y + ch, i.toDouble()))
+                    }
+                }
+                cand.sortBy { it[0] }
+                var gi = 0
+                while (gi < cand.size) {
+                    var gj = gi
+                    var totalH = 0.0
+                    while (gj < cand.size &&
+                        kotlin.math.abs(cand[gj][0] - cand[gi][0]) <= w * 0.01
+                    ) {
+                        totalH += cand[gj][2] - cand[gj][1]
+                        gj++
+                    }
+                    if (gj - gi >= 2 && totalH >= h * 0.12) {
+                        for (k in gi until gj) remove[cand[k][3].toInt()] = true
+                        any = true
+                    }
+                    gi = gj
                 }
             }
             if (!any) return
             val labRow = IntArray(w)
             val row = ByteArray(w)
             for (y in 0 until h) {
+                if (y < topBandBottom) {
+                    // 书脊带整条清零：连大 CC 内的独立短划一并去掉（WPS 的裁边效果）
+                    java.util.Arrays.fill(row, 0.toByte())
+                    ink.put(y, 0, row)
+                    continue
+                }
                 labels.get(y, 0, labRow)
                 ink.get(y, 0, row)
                 var changed = false
@@ -493,6 +725,136 @@ object ScanEnhancer {
                 }
                 if (changed) ink.put(y, 0, row)
             }
+            Core.bitwise_not(ink, binimg)
+        } finally {
+            ink.release(); labels.release(); stats.release(); centroids.release()
+        }
+    }
+
+    /**
+     * 页面顶部乱纹连通域清理（v1.5.35，真机 p61 对拍 WPS 两轮反馈）。原张扫描件
+     * 顶部常有浅淡的污渍/压印，二值化后被忠实保留成宽扁的小碎块横排，视觉上就
+     * 是"乱纹"。★ v70 实机教训：本函数旧版挂在桥接 close 之后，close 把乱纹与
+     * 首行正文粘连成一个巨型 CC（实测 2171×320px、面积 11.8 万），任何"行带/独立
+     * CC"判据面对合并后的大块都只能 STOP —— 零清理。因此调用点移到 close 之前，
+     * 此时乱纹仍是逐个独立的连通域，按形状判据精准擦除：在自顶向下前
+     * SPECK_TOP_FRAC 页面高度内，满足
+     *   高 ≤ SPECK_HMAX(8px) && 宽 ≥ SPECK_WMIN(25px) && 填充率 ≤ SPECK_FILL_MAX(0.6)
+     * 的独立 CC 整框涂白。真文字行（4000px 尺度字高约 40px）高度远超 8px；灰底
+     * 表头（实测墨占比 ~59%）与整页插图也不可能同时"高 ≤8 + 填充 ≤0.6"。
+     * 离线标定（real_20261120f，桥接前真状态 = 实机输出腐蚀 k3 还原）：p61 顶部
+     * 乱纹 CC 命中 50 个/擦除墨 1428px，正文区零误伤（bodyΔ=0），残留在带内大块
+     * 里属桥接粘连部分；p36~p60 回归无变化。
+     */
+    private fun removeSpeckleRows(binimg: Mat) {
+        val w = binimg.cols()
+        val h = binimg.rows()
+        val scanLimit = kotlin.math.min(h, kotlin.math.ceil(h * SPECK_TOP_FRAC).toInt())
+        if (scanLimit <= 0) return
+        val ink = Mat()
+        val labels = Mat()
+        val stats = Mat()
+        val centroids = Mat()
+        try {
+            Core.bitwise_not(binimg, ink)   // 墨=255
+            val n = Imgproc.connectedComponentsWithStats(ink, labels, stats, centroids)
+            // stats 列：0=LEFT 1=TOP 2=WIDTH 3=HEIGHT 4=AREA —— 宽扁小碎块正是乱纹形态
+            var clearedAny = false
+            for (i in 1 until n) {
+                val x0 = stats.get(i, 0)[0]
+                val y0 = stats.get(i, 1)[0]
+                val cw = stats.get(i, 2)[0]
+                val chh = stats.get(i, 3)[0]
+                val area = stats.get(i, 4)[0]
+                if (y0 + chh > scanLimit) continue          // CC 必须完全位于顶部带内
+                if (chh > SPECK_HMAX || cw < SPECK_WMIN) continue
+                val fill = if (cw > 0.0 && chh > 0.0) area / (cw * chh) else 1.0
+                if (fill > SPECK_FILL_MAX) continue
+                // 命中乱纹：整框涂白（CC 外接框内其余像素本就是纸白）
+                val zero = ByteArray(kotlin.math.ceil(cw).toInt())
+                for (yy in kotlin.math.floor(y0).toInt() until kotlin.math.ceil(y0 + chh).toInt()) {
+                    ink.put(yy, kotlin.math.floor(x0).toInt(), zero)
+                }
+                clearedAny = true
+            }
+            if (!clearedAny) return
+            Core.bitwise_not(ink, binimg)
+        } finally {
+            ink.release(); labels.release(); stats.release(); centroids.release()
+        }
+    }
+
+    /**
+     * 页尾噪声清理（v1.5.38，真机新样张对拍 WPS）：拍摄时四边形框比纸张下边
+     * 大一圈，纸外木质桌面进入画面，二值化后在页脚/页码下方形成一整片横向
+     * 短划乱纹。它不是贴边实心黑带（removeBorderBands 够不到），也不是宽扁
+     * 独立 CC（removeSpeckleRows 够不到）——桌面噪声是上千个 3~6px 碎块，
+     * 夹少量 fill≈0.3 的大碎块，而正文/脚注字块 fill≈0.4~0.8、字高约 40px
+     * （4000px 尺度）。据此：先找全页最后一个"文字样 CC"（高/面积/填充率
+     * 三重判据），再在其下找一段足够长的空白行带，带后直到页底的整片墨
+     * （密度 ≤15% 且不含文字样 CC）判定为纸外噪声，整片涂白，与 WPS 的
+     * 裁边结果一致。阈值必须让页码小字（13×35、area≈300、fill≈0.6）也
+     * 算文字 —— 首版 area 下限 480 把页码误判为噪声一起清掉，已在 jvmcheck
+     * 合成用例加回归。真机 p62：最后文字（页码）y=3411，空白带后 y≥3504
+     * 全清（62014px）；p36~p61 回归仅清掉极少噪点，正文零误伤。
+     */
+    private fun removeNoiseTail(binimg: Mat) {
+        val w = binimg.cols()
+        val h = binimg.rows()
+        if (w < 40 || h < 40) return
+        val ink = Mat()
+        val labels = Mat()
+        val stats = Mat()
+        val centroids = Mat()
+        try {
+            Core.bitwise_not(binimg, ink)   // 墨=255
+            val n = Imgproc.connectedComponentsWithStats(ink, labels, stats, centroids)
+            val hMin = h * TAIL_TEXT_H_FRAC
+            val aMin = h * TAIL_TEXT_AREA_FRAC
+            var lastTextBottom = -1.0
+            for (i in 1 until n) {
+                val cw = stats.get(i, 2)[0]
+                val ch = stats.get(i, 3)[0]
+                val area = stats.get(i, 4)[0]
+                if (ch < hMin || area < aMin) continue
+                val fill = if (cw > 0.0 && ch > 0.0) area / (cw * ch) else 1.0
+                if (fill < TAIL_TEXT_FILL_MIN) continue
+                val bottom = stats.get(i, 1)[0] + ch
+                if (bottom > lastTextBottom) lastTextBottom = bottom
+            }
+            if (lastTextBottom < 0.0) return
+
+            val rowInk = IntArray(h)
+            val row = ByteArray(w)
+            for (y in 0 until h) {
+                ink.get(y, 0, row)
+                var c = 0
+                for (x in 0 until w) if (row[x] != 0.toByte()) c++
+                rowInk[y] = c
+            }
+            val blank = kotlin.math.max(2, (w * 0.005).toInt())
+            val gap = kotlin.math.max(20, (h * TAIL_GAP_FRAC).toInt())
+            var y = lastTextBottom.toInt()
+            var tailStart = -1
+            while (y < h) {
+                if (rowInk[y] <= blank) {
+                    val s = y
+                    while (y < h && rowInk[y] <= blank) y++
+                    if (y - s >= gap) {
+                        tailStart = y
+                        break
+                    }
+                } else {
+                    y++
+                }
+            }
+            if (tailStart < 0 || h - tailStart < h * TAIL_MIN_H_FRAC) return
+            var tailInk = 0L
+            for (yy in tailStart until h) tailInk += rowInk[yy].toLong()
+            val density = tailInk.toDouble() / ((h - tailStart).toDouble() * w.toDouble())
+            if (density <= 0.0 || density > TAIL_MAX_DENSITY) return
+            val zero = ByteArray(w)
+            for (yy in tailStart until h) ink.put(yy, 0, zero)
             Core.bitwise_not(ink, binimg)
         } finally {
             ink.release(); labels.release(); stats.release(); centroids.release()
@@ -782,13 +1144,56 @@ object ScanEnhancer {
     private const val BIN_K_STRONG = 0.34
 
     /** 迟滞弱阈值：可能是墨。k 小 → 阈值高 → 淡笔画、笔画弱段都抓到。 */
-    private const val BIN_K_WEAK = 0.18
+    private const val BIN_K_WEAK = 0.22
+
+    // ---- v1.5.30 高对比清晰页快速通道 ----
+    /** 缩略图灰度标准差门槛：超过它判为拍摄清晰的印刷页（实测清晰页 27.7，阴影页 ≤24）。 */
+    private const val SHARP_STD_MIN = 26.0
+
+    /** 附加亮度门槛：排除整体偏暗页（暗光页 std 可能虚高）。 */
+    private const val SHARP_LUM_MIN = 180.0
+
+    /** 清晰页专用弱阈值：更严格，防止 Sauvola 闭包把细宋体长粗成黑体。 */
+    private const val SHARP_K_WEAK = 0.08
 
     /** Sauvola 标准差动态范围归一值（8bit 灰度理论最大标准差的一半）。 */
     private const val BIN_R = 128.0
 
     /** CC 去噪面积下限：孤立噪点通常 1~2px，4px 起删绝不伤笔画。 */
     private const val BIN_MIN_AREA = 4
+
+    /** innerArc 只清理页面下部暗弧；上部正文行带可能被下划线连成同形态块。 */
+    private const val INNER_ARC_MIN_Y_RATIO = 0.70
+
+    /** 乱纹扫描区：自顶向下最多扫描页面高度的这个比例。 */
+    private const val SPECK_TOP_FRAC = 0.08
+
+    /** 乱纹 CC 高度上限（像素）：4000px 尺度真文字行高约 40px，远超此值不会命中。 */
+    private const val SPECK_HMAX = 8
+
+    /** 乱纹 CC 宽度下限（像素）：污渍碎块横向成排才像乱纹，孤立小点不动。 */
+    private const val SPECK_WMIN = 25.0
+
+    /** 乱纹 CC 填充率上限：宽扁稀疏的压印/污渍特征；实写字与灰底表头填充率高。 */
+    private const val SPECK_FILL_MAX = 0.6
+
+    /** 尾部噪声：文字样 CC 的高度下限（页高比例，4000px → 30px）。 */
+    private const val TAIL_TEXT_H_FRAC = 0.0075
+
+    /** 尾部噪声：文字样 CC 的面积下限（页高比例，4000px → 200px，页码小字也够）。 */
+    private const val TAIL_TEXT_AREA_FRAC = 0.05
+
+    /** 尾部噪声：文字样 CC 的填充率下限（桌面木纹碎块 fill≈0.2~0.3，页码 fill≈0.6）。 */
+    private const val TAIL_TEXT_FILL_MIN = 0.50
+
+    /** 尾部噪声：正文与噪声之间空白行带的最小高度（页高比例，4000px → 48px）。 */
+    private const val TAIL_GAP_FRAC = 0.012
+
+    /** 尾部噪声：可清尾部的最小高度（页高比例，4000px → 60px）。 */
+    private const val TAIL_MIN_H_FRAC = 0.015
+
+    /** 尾部噪声：整片墨的平均密度上限，真内容行远高于此值。 */
+    private const val TAIL_MAX_DENSITY = 0.15
 
     /**
      * 去手写：色度下限，chroma = max(r,g,b) - min(r,g,b)。
@@ -1031,6 +1436,221 @@ object ScanEnhancer {
      * 主因之一），孤立噪点改由 binarizeBlackWhite 的 CC 面积过滤清理。
      */
 
+    // ====================================================================
+    // P0 反光抑制（glare）—— 纯 OpenCV，无 Android/OCR 依赖。
+    // 与 tools/benchmark/glare.py 同算法；核心函数由 sync_skew.py 逐字同步到
+    // jvmcheck/InkSkewCore.kt，桌面 JVM 真跑验证后才进包。
+    //
+    // 核心洞察：塑封高光是加性抬亮（黑字 50→200、纸面 255），信息在轻中度时
+    // 仍在，只是对比度被压到几乎不可见。除法去阴影是乘性模型，救不了加性高光。
+    // 最本质的判据 = 局部 min 池化：正常页文字区 ~26，高光区 ~157/192/221，
+    // 可分性极强，天然不会把正常笔画/暗角误判为高光。
+    // ====================================================================
+
+    /**
+     * 反光抑制主入口（原地修改 [bgr]，3 通道 8U）。
+     *
+     * 流程（与 glare.py 一致，仅通道处理改为保色增益以适应彩色去阴影模式）：
+     *   1. 灰度化 → 局部 min 池化(15×15) > [GLARE_MINPOOL] 得候选掩膜；
+     *   2. 闭运算(15) 连片 → 开运算(2) 去孤立噪点；高光占比 < [GLARE_MIN_FRAC]
+     *      视为无高光，恒等返回；
+     *   3. 掩膜内灰度 p5/p95 分位，跨度 < [GLARE_MIN_RANGE] 视为信息物理丢失，
+     *      跳过（拉伸只会放大噪声）；
+     *   4. 分位重映射 p5→40 / p95→255；重映射后掩膜内墨占比 >
+     *      [GLARE_MAX_INK_FRAC] 视为噪声爆炸，回退；
+     *   5. 掩膜高斯羽化(sigma=[GLARE_FEATHER_SIGMA])，按"重映射/原灰"增益等比
+     *      作用于 BGR 三通道 —— 压暗被抬亮的墨，同时保留色彩（与 Python 版
+     *      输出灰度不同，这是端侧保色适配；灰度图下两者数值完全一致）。
+     *
+     * ★ 全程不把任何像素置纯白 255（遵守擦除铁律：抬均值 → Sauvola 阈值上移
+     *   → 误判更多墨）；全部来自图像自身局部统计，无生成器参数/OCR 闭环。
+     *
+     * @return 诊断信息；[GlareInfo.applied]=false 表示未改动图像。
+     */
+    fun suppressGlareCore(bgr: Mat): GlareInfo {
+        val h = bgr.rows()
+        val w = bgr.cols()
+        if (w < GLARE_MINPOOL_KSIZE * 2 || h < GLARE_MINPOOL_KSIZE * 2) {
+            return GlareInfo(false, skip = "too_small")
+        }
+
+        // 尺度对齐：benchmark 在 416px 图上标定全部阈值/核；端侧矫正输出可达
+        // 4000px，直接在原图上用 15px 核视野只及 1/10，会把字间隙误判为高光。
+        // 因此先降采样到长边 ≤ 416 的工作图，算掩膜/分位/增益，再上采样增益
+        // 回原尺寸。416px 输入时缩放=1，与 benchmark 逐像素同口径（jvmcheck
+        // 直接喂 glare_pairs/gt_samples 的 416 图对拍）。
+        val scale = minOf(1.0, GLARE_WORK_EDGE.toDouble() / maxOf(w, h))
+        val workW = maxOf(GLARE_MINPOOL_KSIZE * 2, (w * scale).toInt())
+        val workH = maxOf(GLARE_MINPOOL_KSIZE * 2, (h * scale).toInt())
+        val work = Mat()
+        val resized = workW != w || workH != h
+        if (resized) Imgproc.resize(bgr, work, Size(workW.toDouble(), workH.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+        else bgr.copyTo(work)
+        var workReleased = false
+
+        val gray = Mat()
+        val localMin = Mat()
+        val cand = Mat()
+        val mask = Mat()
+        var kMin: Mat? = null
+        var kClose: Mat? = null
+        var kOpen: Mat? = null
+        try {
+            Imgproc.cvtColor(work, gray, Imgproc.COLOR_BGR2GRAY)
+
+            // 1) 局部 min 池化：腐蚀(全 1 矩形核) = 取窗口最小值。
+            //    高光把"最暗的墨"都抬亮 → 窗口最小值显著升高。
+            kMin = Imgproc.getStructuringElement(
+                Imgproc.MORPH_RECT, Size(GLARE_MINPOOL_KSIZE.toDouble(), GLARE_MINPOOL_KSIZE.toDouble())
+            )
+            Imgproc.erode(gray, localMin, kMin)
+            Imgproc.threshold(localMin, cand, GLARE_MINPOOL, 255.0, Imgproc.THRESH_BINARY)
+
+            // 2) 形态学整理：闭运算连成片 → 开运算去孤立噪点。
+            kClose = Imgproc.getStructuringElement(
+                Imgproc.MORPH_ELLIPSE, Size(GLARE_CLOSE_KSIZE.toDouble(), GLARE_CLOSE_KSIZE.toDouble())
+            )
+            kOpen = Imgproc.getStructuringElement(
+                Imgproc.MORPH_ELLIPSE, Size(GLARE_OPEN_KSIZE.toDouble(), GLARE_OPEN_KSIZE.toDouble())
+            )
+            Imgproc.morphologyEx(cand, mask, Imgproc.MORPH_CLOSE, kClose)
+            Imgproc.morphologyEx(mask, mask, Imgproc.MORPH_OPEN, kOpen)
+
+            val frac = Core.countNonZero(mask).toDouble() / (workW.toDouble() * workH.toDouble())
+            if (frac < GLARE_MIN_FRAC) {
+                work.release(); workReleased = true
+                return GlareInfo(false, frac = frac, skip = "low_frac")
+            }
+
+            // 3) 掩膜内灰度分位（直方图 O(256)）。
+            val hist = glareMaskHistogram(gray, mask)
+            val lo = glarePercentile(hist, GLARE_LO_Q)
+            val hi = glarePercentile(hist, GLARE_HI_Q)
+            val range = hi - lo
+            if (range < GLARE_MIN_RANGE) {
+                work.release(); workReleased = true
+                return GlareInfo(false, frac = frac, remapRange = range, skip = "information_lost")
+            }
+
+            // 4) 重映射 + 噪声爆炸保护：墨占比 = 掩膜内重映射后 < 110 的比例。
+            //    重映射单调，g < lo + (110-40)*(hi-lo)/(255-40) 即判为墨。
+            val inkCut = lo + (110.0 - GLARE_LO_VAL) * range / (GLARE_HI_VAL - GLARE_LO_VAL)
+            var inkCount = 0
+            for (v in 0 until minOf(256, inkCut.toInt() + 1)) inkCount += hist[v]
+            val totalMask = Core.countNonZero(mask).toDouble()
+            val inkFrac = inkCount.toDouble() / maxOf(1.0, totalMask)
+            if (inkFrac > GLARE_MAX_INK_FRAC) {
+                work.release(); workReleased = true
+                return GlareInfo(false, frac = frac, remapRange = range, inkFrac = inkFrac, skip = "noise_explosion")
+            }
+
+            // 5) 羽化掩膜 + 按增益作用到 BGR 三通道（保色）。
+            val feather = Mat()
+            val remapGray = Mat()
+            val gain = Mat()
+            try {
+                Imgproc.GaussianBlur(mask, feather, Size(0.0, 0.0), GLARE_FEATHER_SIGMA)
+                feather.convertTo(feather, org.opencv.core.CvType.CV_32F)
+                Core.divide(feather, Scalar(255.0), feather)   // 0..1 权重
+
+                // remap = clip((gray - lo) * (255-40)/(hi-lo) + 40)
+                val g32 = Mat()
+                try {
+                    gray.convertTo(g32, org.opencv.core.CvType.CV_32F)
+                    Core.subtract(g32, Scalar(lo), remapGray)
+                    Core.multiply(remapGray, Scalar((GLARE_HI_VAL - GLARE_LO_VAL) / range), remapGray)
+                    Core.add(remapGray, Scalar(GLARE_LO_VAL), remapGray)
+                    Core.min(remapGray, Scalar(255.0), remapGray)
+                    Core.max(remapGray, Scalar(0.0), remapGray)
+                    // gain = (1-f) + f * remap/gray，gray 下限 1 防除零
+                    val denom = Mat()
+                    try {
+                        Core.max(g32, Scalar(1.0), denom)
+                        Core.divide(remapGray, denom, gain)
+                        Core.subtract(gain, Scalar(1.0), gain)
+                        Core.multiply(gain, feather, gain)
+                        Core.add(gain, Scalar(1.0), gain)
+                    } finally {
+                        denom.release()
+                    }
+                } finally {
+                    g32.release()
+                }
+
+                // 增益图是工作分辨率（≤416）；放大回原尺寸后线性插值，
+                // 高光区本就是大块平滑区域，插值不会引入硬边。
+                val gainFull = Mat()
+                try {
+                    if (resized) {
+                        Imgproc.resize(gain, gainFull, Size(w.toDouble(), h.toDouble()), 0.0, 0.0, Imgproc.INTER_LINEAR)
+                    } else {
+                        gain.copyTo(gainFull)
+                    }
+                    val channels = ArrayList<Mat>(3)
+                    try {
+                        Core.split(bgr, channels)
+                        for (ch in channels) {
+                            val f32 = Mat()
+                            try {
+                                ch.convertTo(f32, org.opencv.core.CvType.CV_32F)
+                                Core.multiply(f32, gainFull, f32)
+                                Core.min(f32, Scalar(255.0), f32)
+                                Core.max(f32, Scalar(0.0), f32)
+                                f32.convertTo(ch, org.opencv.core.CvType.CV_8U)
+                            } finally {
+                                f32.release()
+                            }
+                        }
+                        Core.merge(channels, bgr)
+                    } finally {
+                        channels.forEach { it.release() }
+                    }
+                } finally {
+                    gainFull.release()
+                }
+            } finally {
+                feather.release(); remapGray.release(); gain.release()
+            }
+
+            work.release(); workReleased = true
+            return GlareInfo(true, frac = frac, remapRange = range, inkFrac = inkFrac)
+        } finally {
+            gray.release(); localMin.release(); cand.release(); mask.release()
+            kMin?.release(); kClose?.release(); kOpen?.release()
+            if (!workReleased) work.release()
+        }
+    }
+
+    /** 统计掩膜内灰度直方图（256 桶）。 */
+    private fun glareMaskHistogram(gray: Mat, mask: Mat): IntArray {
+        val hist = IntArray(256)
+        val w = gray.cols()
+        val grow = ByteArray(w)
+        val mrow = ByteArray(w)
+        for (y in 0 until gray.rows()) {
+            gray.get(y, 0, grow)
+            mask.get(y, 0, mrow)
+            for (x in 0 until w) {
+                if ((mrow[x].toInt() and 0xFF) != 0) hist[grow[x].toInt() and 0xFF]++
+            }
+        }
+        return hist
+    }
+
+    /** 直方图 p 分位（p 为百分数，如 5.0）。 */
+    private fun glarePercentile(hist: IntArray, p: Double): Double {
+        var total = 0
+        for (c in hist) total += c
+        if (total <= 0) return 0.0
+        val target = total * (p / 100.0)
+        var acc = 0.0
+        for (v in hist.indices) {
+            acc += hist[v]
+            if (acc >= target) return v.toDouble()
+        }
+        return 255.0
+    }
+
     /** 原图模式的保守对比度拉伸，只做轻微自动色阶。 */
     private fun applySimpleContrast(src: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
@@ -1048,6 +1668,32 @@ object ScanEnhancer {
         canvas.drawBitmap(src, 0f, 0f, paint)
         return out
     }
+
+    // ---- P0 反光抑制阈值（与 tools/benchmark/glare.py 一致，sync_skew 校验）----
+    /** 检测工作图长边上限：benchmark 全部阈值在 416px 标定，大图先降到此尺度。 */
+    private const val GLARE_WORK_EDGE = 416
+    /** 局部 min 池化核（像素），相对工作图。 */
+    private const val GLARE_MINPOOL_KSIZE = 15
+    /** 局部 min > 此值 → 该处墨被高光抬亮（正常页文字区 ~26）。 */
+    private const val GLARE_MINPOOL = 110.0
+    /** 高光占比下限，低于此值视为无高光（防误伤干净页）。 */
+    private const val GLARE_MIN_FRAC = 0.003
+    /** 掩膜闭运算核（连片）。 */
+    private const val GLARE_CLOSE_KSIZE = 15
+    /** 掩膜开运算核（去孤立噪点）。 */
+    private const val GLARE_OPEN_KSIZE = 2
+    /** 掩膜羽化 sigma（避免边界硬切）。 */
+    private const val GLARE_FEATHER_SIGMA = 7.0
+    /** 重映射低/高分位（墨锚点 / 纸锚点）。 */
+    private const val GLARE_LO_Q = 5.0
+    private const val GLARE_HI_Q = 95.0
+    /** 低分位→暗墨（非纯黑，避免噪声爆炸）；高分位→纸白。 */
+    private const val GLARE_LO_VAL = 40.0
+    private const val GLARE_HI_VAL = 255.0
+    /** 分位跨度低于此值视为信息已物理丢失，跳过。 */
+    private const val GLARE_MIN_RANGE = 13.0
+    /** 重映射后墨占比超此值视为噪声爆炸，回退。 */
+    private const val GLARE_MAX_INK_FRAC = 0.30
 
     /** 彩色去阴影时把整体亮度提一点，避免画面偏灰。 */
     private const val COLOR_LIFT = 3.0

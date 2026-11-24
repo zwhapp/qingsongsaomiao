@@ -14,10 +14,12 @@ release_all.py — 「轻松扫描」一键全自动发布流水线
   2. 打包: gradlew assembleRelease -PversionName=<version>
      (JAVA_HOME 自动设为 D:/Android/JDK17, versionCode 自动 +1 并写回 build.gradle.kts)
   3. 守卫: selfuse 包拒发; >100MB 拒发(Gitee 社区版单附件上限)
-  4. GitHub: gh release create / upload --clobber (幂等)
-  5. Gitee: 复用 tools/release/publish_gitee.py
-  6. 本地打 tag 保持同步
-  7. 打印两平台 Release 链接
+  4. 发布前图像质量验收门禁: preflight_accept.py (模拟器跑 p2 dump + rms_robust
+     量尺回归判定), FAIL 即中止发布; --skip-accept 可跳过(会醒目警告)
+  5. GitHub: gh release create / upload --clobber (幂等)
+  6. Gitee: 复用 tools/release/publish_gitee.py
+  7. 本地打 tag 保持同步
+  8. 打印两平台 Release 链接
 
 网页无需任何操作:
   落地页的版本号/大小/更新日志由后端 /version 从 GitHub Releases API 拉取
@@ -40,6 +42,10 @@ GRADLE_KTS = os.path.join(ROOT, "app", "build.gradle.kts")
 JAVA_HOME = "D:/Android/JDK17"
 MAX_ASSET = 100 * 1024 * 1024
 GITEE_SCRIPT = os.path.join(HERE, "publish_gitee.py")
+PREFLIGHT_SCRIPT = os.path.join(HERE, "preflight_accept.py")
+# 验收门禁必须用带 cv2 的解释器：本机 `py` 默认落到 Astral/CPython3.12.15(无 cv2)，
+# `py -3.12` 才是装了 cv2 的 Python3.12.10。用 sys.executable 会踩同一个坑。
+ACCEPT_PY = ["py", "-3.12"]
 
 
 def info(msg):
@@ -192,6 +198,24 @@ def guard(apk):
     return size
 
 
+def preflight_accept(apk, version, dry):
+    """打包后、对外发布前的图像质量验收门禁。FAIL 即中止发布。
+
+    门禁规则见 preflight_accept.py 文件头（回归阻断 + 完整性 fail-closed +
+    WPS 差距仅报告）。--dry-run 只打印计划，不真跑模拟器。
+    """
+    if dry:
+        info("dry-run: 将执行发布前验收门禁 "
+             "(py -3.12 preflight_accept.py --version %s)，FAIL 则阻断发布" % version)
+        return
+    info("执行发布前图像质量验收门禁 ...")
+    r = subprocess.call(ACCEPT_PY + [PREFLIGHT_SCRIPT, "--version", version], cwd=ROOT)
+    if r != 0:
+        die(22, "发布前验收门禁未通过(exit=%d)，已阻断对外发布。"
+               "请查看上方 [FAIL] 项；确认后再发布。" % r)
+    ok("发布前验收门禁通过")
+
+
 def extract_notes(version, notes_arg):
     """release 说明: --notes 参数 > CHANGELOG.md 的「未发布」段 > 默认文案。"""
     if notes_arg:
@@ -290,6 +314,8 @@ def main():
                     help="跳过打包(用已有产物, 需能按版本号找到 apk)")
     ap.add_argument("--code", type=int, default=None,
                     help="手动指定 versionCode(默认自动 +1 写回 build.gradle.kts)")
+    ap.add_argument("--skip-accept", action="store_true",
+                    help="跳过发布前图像质量验收门禁(不推荐! 仅在模拟器不可用时应急)")
     args = ap.parse_args()
 
     version_raw = args.version_opt or args.version_pos
@@ -331,6 +357,11 @@ def main():
         apk = build(version, args.dry_run)
 
     guard(apk)
+    if args.skip_accept:
+        warn("⚠ 已显式跳过发布前图像质量验收门禁(--skip-accept)，"
+             "本次发布未经量尺回归验证，风险自负!")
+    else:
+        preflight_accept(apk, version, args.dry_run)
     notes = extract_notes(version, args.notes)
 
     github_release(gh, version, apk, tag, notes, args.dry_run)

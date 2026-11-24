@@ -1,0 +1,1001 @@
+{
+ "schema": 1,
+ "benchmark_id": "qss-doc-scan-GT-v1",
+ "gt_source": "render_truth",
+ "gt_note": "四边形取自透视变换目标角点 dst（渲染真值），不经过任何检测器。gt_text 为渲染所用文本，供 OCR CER 计算。",
+ "render_size": 416,
+ "gt_space": 256,
+ "scenes": {
+  "clean": "正拍文字页(基准)",
+  "complex_bg": "复杂背景(花纹/杂物)",
+  "tilted": "倾斜拍摄(±30°/横躺)",
+  "uneven_light": "光照不均(暗角/半阴影)",
+  "reflection": "阴影反光(塑封高光)",
+  "low_quality": "低清晰度(远拍/强压缩)",
+  "curved": "曲面(书页锅底变形)"
+ },
+ "n_samples": 35,
+ "seed": 2026,
+ "samples": [
+  {
+   "id": "gt_clean_00",
+   "file": "gt_samples/images/gt_clean_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_00.jpg",
+   "scene": "正拍文字页(基准)",
+   "category": "clean",
+   "sha256": "234f4f5287367d03530603aa7c5ab178d33130d62fcacf3acc0aa9934afd6864",
+   "quad256": [
+    [
+     101.09,
+     57.33
+    ],
+    [
+     232.8,
+     68.74
+    ],
+    [
+     222.01,
+     193.49
+    ],
+    [
+     90.27,
+     182.09
+    ]
+   ],
+   "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_clean_01",
+   "file": "gt_samples/images/gt_clean_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_01.jpg",
+   "scene": "正拍文字页(基准)",
+   "category": "clean",
+   "sha256": "bcab00b0010c84f23733f15b4f783a1716f281e156ed472dc39f81f4bb3123a2",
+   "quad256": [
+    [
+     33.43,
+     63.68
+    ],
+    [
+     231.92,
+     43.17
+    ],
+    [
+     251.88,
+     236.21
+    ],
+    [
+     53.37,
+     256.73
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作The quick brown fox jumps over the lazy dog near the river bankInvoice date number description quantity unit price and total amountInvoice date number description quantity unit pr",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_clean_02",
+   "file": "gt_samples/images/gt_clean_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_02.jpg",
+   "scene": "正拍文字页(基准)",
+   "category": "clean",
+   "sha256": "decd80a8b427be164b9ad817f6e7e6a08f263c7fa191b92ad68a38b6d6394ea4",
+   "quad256": [
+    [
+     18.51,
+     33.21
+    ],
+    [
+     205.95,
+     64.48
+    ],
+    [
+     177.62,
+     234.11
+    ],
+    [
+     -9.81,
+     202.82
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amou",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_clean_03",
+   "file": "gt_samples/images/gt_clean_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_03.jpg",
+   "scene": "正拍文字页(基准)",
+   "category": "clean",
+   "sha256": "9d38145bd08a0210cb4c18b6c08aa125243c076caefd97867d29fba0e971d560",
+   "quad256": [
+    [
+     65.38,
+     45.25
+    ],
+    [
+     220.22,
+     24.8
+    ],
+    [
+     240.91,
+     181.73
+    ],
+    [
+     86.09,
+     202.15
+    ]
+   ],
+   "gt_text": "The quick br实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_clean_04",
+   "file": "gt_samples/images/gt_clean_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_clean_04.jpg",
+   "scene": "正拍文字页(基准)",
+   "category": "clean",
+   "sha256": "2b6e401abcfe0de7fc234af09311ff32b8126595ac2ca27fd6f61242d457b14a",
+   "quad256": [
+    [
+     6.85,
+     48.06
+    ],
+    [
+     192.8,
+     63.98
+    ],
+    [
+     176.85,
+     250.34
+    ],
+    [
+     -9.1,
+     234.42
+    ]
+   ],
+   "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_complex_bg_00",
+   "file": "gt_samples/images/gt_complex_bg_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_complex_bg_00.jpg",
+   "scene": "复杂背景(花纹/杂物)",
+   "category": "complex_bg",
+   "sha256": "68ea9605e7e55bd8ecd23ccc45ae8236f681af0a909c71c18ff02d398be29950",
+   "quad256": [
+    [
+     45.17,
+     68.25
+    ],
+    [
+     218.27,
+     83.18
+    ],
+    [
+     203.16,
+     258.38
+    ],
+    [
+     30.07,
+     243.45
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_complex_bg_01",
+   "file": "gt_samples/images/gt_complex_bg_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_complex_bg_01.jpg",
+   "scene": "复杂背景(花纹/杂物)",
+   "category": "complex_bg",
+   "sha256": "ae5a7d8f2bc0e4cd5e7d30bb02e76049c67b6a57e716d16dcfee2cdda766d3e5",
+   "quad256": [
+    [
+     16.94,
+     57.04
+    ],
+    [
+     193.74,
+     55.78
+    ],
+    [
+     195.02,
+     234.13
+    ],
+    [
+     18.21,
+     235.39
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议Invoice date number description quantity unit price and total amount文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_complex_bg_02",
+   "file": "gt_samples/images/gt_complex_bg_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_complex_bg_02.jpg",
+   "scene": "复杂背景(花纹/杂物)",
+   "category": "complex_bg",
+   "sha256": "620f9b7d6406bf3026f9780d53f5f53d542ecd7b3d2db2e3f471303a0c238528",
+   "quad256": [
+    [
+     42.45,
+     26.69
+    ],
+    [
+     224.8,
+     15.21
+    ],
+    [
+     236.5,
+     200.86
+    ],
+    [
+     54.14,
+     212.36
+    ]
+   ],
+   "gt_text": "产品说明书请在使用前仔细产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议Invoice date number description quantity unit pr",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_complex_bg_03",
+   "file": "gt_samples/images/gt_complex_bg_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_complex_bg_03.jpg",
+   "scene": "复杂背景(花纹/杂物)",
+   "category": "complex_bg",
+   "sha256": "816cc1eb293b670d2c4ce1e23d83662dc6c86c0d824a5e446bba5e37323691bb",
+   "quad256": [
+    [
+     0.9,
+     6.53
+    ],
+    [
+     198.1,
+     -5.79
+    ],
+    [
+     211.92,
+     215.4
+    ],
+    [
+     14.7,
+     227.71
+    ]
+   ],
+   "gt_text": "付款申请单申请部门申请人会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途The quick brown fox jumps over the lazy dog near the river bank合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_complex_bg_04",
+   "file": "gt_samples/images/gt_complex_bg_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_complex_bg_04.jpg",
+   "scene": "复杂背景(花纹/杂物)",
+   "category": "complex_bg",
+   "sha256": "f5748bb0e2ad41711360bd250d0dd0b7cfd545efdbbd5ce614ac94cb8ffba874",
+   "quad256": [
+    [
+     59.84,
+     59.55
+    ],
+    [
+     212.63,
+     40.02
+    ],
+    [
+     235.84,
+     221.65
+    ],
+    [
+     83.06,
+     241.17
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_tilted_00",
+   "file": "gt_samples/images/gt_tilted_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_tilted_00.jpg",
+   "scene": "倾斜拍摄(±30°/横躺)",
+   "category": "tilted",
+   "sha256": "7f464cd46b5f940c3891e88f591186a15f0a4954b98346888abf26c05de626c9",
+   "quad256": [
+    [
+     59.62,
+     -17.23
+    ],
+    [
+     233.76,
+     60.53
+    ],
+    [
+     160.31,
+     225.02
+    ],
+    [
+     -13.83,
+     147.26
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议Invoice date number description quantity unit price and total amountInvoice date number description quantity unit price and total amount",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_tilted_01",
+   "file": "gt_samples/images/gt_tilted_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_tilted_01.jpg",
+   "scene": "倾斜拍摄(±30°/横躺)",
+   "category": "tilted",
+   "sha256": "dcf00c2e53351a7004b5d9628cf2dd40c6ae2315ef8da0bf1e21082cfa03b7c5",
+   "quad256": [
+    [
+     100.77,
+     22.45
+    ],
+    [
+     244.33,
+     107.04
+    ],
+    [
+     156.14,
+     256.7
+    ],
+    [
+     12.56,
+     172.11
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_tilted_02",
+   "file": "gt_samples/images/gt_tilted_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_tilted_02.jpg",
+   "scene": "倾斜拍摄(±30°/横躺)",
+   "category": "tilted",
+   "sha256": "5a343d09c3f7c3033c5a20ab42d856ca16da3f5165d6f6663ec8c74f11e40c25",
+   "quad256": [
+    [
+     70.01,
+     -19.62
+    ],
+    [
+     255.77,
+     80.44
+    ],
+    [
+     151.14,
+     274.74
+    ],
+    [
+     -34.64,
+     174.67
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_tilted_03",
+   "file": "gt_samples/images/gt_tilted_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_tilted_03.jpg",
+   "scene": "倾斜拍摄(±30°/横躺)",
+   "category": "tilted",
+   "sha256": "62c21cccbe51aff7dc06565d6d4de27b79bdda8798fadc975f1ce488aa6c17f3",
+   "quad256": [
+    [
+     5.74,
+     65.04
+    ],
+    [
+     153.65,
+     -12.78
+    ],
+    [
+     241.19,
+     153.65
+    ],
+    [
+     93.28,
+     231.45
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_tilted_04",
+   "file": "gt_samples/images/gt_tilted_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_tilted_04.jpg",
+   "scene": "倾斜拍摄(±30°/横躺)",
+   "category": "tilted",
+   "sha256": "7f92f010f348cb7c706b8cf634bb8da2ef89aa514d58d9e7fa6778ede14ef455",
+   "quad256": [
+    [
+     95.06,
+     37.61
+    ],
+    [
+     242.83,
+     92.61
+    ],
+    [
+     188.12,
+     239.68
+    ],
+    [
+     40.34,
+     184.72
+    ]
+   ],
+   "gt_text": "Invoice date实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下Invoice date number description quantity unit pr",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_uneven_light_00",
+   "file": "gt_samples/images/gt_uneven_light_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_uneven_light_00.jpg",
+   "scene": "光照不均(暗角/半阴影)",
+   "category": "uneven_light",
+   "sha256": "3ba9b4cbfcdbfde49cdc82bc4bc7ede4b2d917c1d24f18650aaf8ed8e9bf572e",
+   "quad256": [
+    [
+     71.19,
+     62.15
+    ],
+    [
+     231.26,
+     84.1
+    ],
+    [
+     209.42,
+     243.27
+    ],
+    [
+     49.36,
+     221.33
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述The quick brown fox jumps over the lazy dog near the river b",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_uneven_light_01",
+   "file": "gt_samples/images/gt_uneven_light_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_uneven_light_01.jpg",
+   "scene": "光照不均(暗角/半阴影)",
+   "category": "uneven_light",
+   "sha256": "9fadf3646f26e49ed9fa699ebcb1895a3b926d16fa7da0dc7a06892e4470c0a2",
+   "quad256": [
+    [
+     85.45,
+     33.52
+    ],
+    [
+     246.89,
+     31.71
+    ],
+    [
+     248.47,
+     169.8
+    ],
+    [
+     87.02,
+     171.64
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_uneven_light_02",
+   "file": "gt_samples/images/gt_uneven_light_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_uneven_light_02.jpg",
+   "scene": "光照不均(暗角/半阴影)",
+   "category": "uneven_light",
+   "sha256": "7fcbee82b19bb815a8e284ee797745d8ca7397ab23f09ed1029e8204f8005b49",
+   "quad256": [
+    [
+     79.7,
+     16.48
+    ],
+    [
+     225.36,
+     28.79
+    ],
+    [
+     213.68,
+     166.82
+    ],
+    [
+     68.02,
+     154.5
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_uneven_light_03",
+   "file": "gt_samples/images/gt_uneven_light_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_uneven_light_03.jpg",
+   "scene": "光照不均(暗角/半阴影)",
+   "category": "uneven_light",
+   "sha256": "d4571340f29d58100f293131169ffe4ffdea0e35600a1164949f50c447cc977b",
+   "quad256": [
+    [
+     61.18,
+     24.94
+    ],
+    [
+     202.42,
+     0.73
+    ],
+    [
+     229.04,
+     155.86
+    ],
+    [
+     87.78,
+     180.07
+    ]
+   ],
+   "gt_text": "产品说明书请在使用前仔细产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考The quick brown fox jumps over the lazy dog near the river bank产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考Invoice date number description quantity unit price and total amount",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_uneven_light_04",
+   "file": "gt_samples/images/gt_uneven_light_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_uneven_light_04.jpg",
+   "scene": "光照不均(暗角/半阴影)",
+   "category": "uneven_light",
+   "sha256": "0ec33505229021ee93aeedf63497af1e5316482f903f0b319b8f7f558bfa782b",
+   "quad256": [
+    [
+     40.65,
+     -2.67
+    ],
+    [
+     220.13,
+     -0.77
+    ],
+    [
+     217.87,
+     210.99
+    ],
+    [
+     38.37,
+     209.07
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究产品说明书请在使用前仔细阅读本手册并",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_reflection_00",
+   "file": "gt_samples/images/gt_reflection_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_reflection_00.jpg",
+   "scene": "阴影反光(塑封高光)",
+   "category": "reflection",
+   "sha256": "ff287530cf3ab70f6f60e2daa4de75436e5de6b25bc063ae255490f1922e41ca",
+   "quad256": [
+    [
+     -15.26,
+     77.5
+    ],
+    [
+     174.3,
+     60.71
+    ],
+    [
+     190.73,
+     245.8
+    ],
+    [
+     1.17,
+     262.62
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述The quick brown fox jumps over the lazy dog near the river bank本报告由国家语言文字工作委员会审定适用于现代汉语规范语法",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_reflection_01",
+   "file": "gt_samples/images/gt_reflection_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_reflection_01.jpg",
+   "scene": "阴影反光(塑封高光)",
+   "category": "reflection",
+   "sha256": "62ba690e1050807688e34b895a2f62d14f9141488a48db66ec5aa945cbc1ad36",
+   "quad256": [
+    [
+     74.34,
+     62.66
+    ],
+    [
+     239.08,
+     54.86
+    ],
+    [
+     246.48,
+     210.92
+    ],
+    [
+     81.74,
+     218.69
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_reflection_02",
+   "file": "gt_samples/images/gt_reflection_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_reflection_02.jpg",
+   "scene": "阴影反光(塑封高光)",
+   "category": "reflection",
+   "sha256": "89151ff9bd31a81fd7ca5bb873b15aaa0eda03ce8e876d7a1b4db2d0893d454b",
+   "quad256": [
+    [
+     21.1,
+     40.47
+    ],
+    [
+     151.96,
+     24.74
+    ],
+    [
+     167.99,
+     158.29
+    ],
+    [
+     37.13,
+     173.99
+    ]
+   ],
+   "gt_text": "付款申请单申请部门申请人会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形付款申请单申请部门申请人申请日期收款单位金额大写金额小写用途本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_reflection_03",
+   "file": "gt_samples/images/gt_reflection_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_reflection_03.jpg",
+   "scene": "阴影反光(塑封高光)",
+   "category": "reflection",
+   "sha256": "1eb553f8fe05415dd6148edd62b67ff7d50de6cf0e774a8720243206387c0406",
+   "quad256": [
+    [
+     55.04,
+     56.83
+    ],
+    [
+     238.1,
+     52.43
+    ],
+    [
+     242.27,
+     225.92
+    ],
+    [
+     59.24,
+     230.36
+    ]
+   ],
+   "gt_text": "本报告由国家语言文字工作文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考The quick brown fox jumps over the lazy dog near the riv",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_reflection_04",
+   "file": "gt_samples/images/gt_reflection_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_reflection_04.jpg",
+   "scene": "阴影反光(塑封高光)",
+   "category": "reflection",
+   "sha256": "1c6c1622e7b27ed26fd8697ef54a7a09c7309d5c2df1122c0918a3c7c89e53b2",
+   "quad256": [
+    [
+     23.86,
+     20.85
+    ],
+    [
+     217.54,
+     -3.16
+    ],
+    [
+     241.57,
+     190.5
+    ],
+    [
+     47.9,
+     214.53
+    ]
+   ],
+   "gt_text": "合同甲乙双方本着平等自愿文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形实验数据记录表样品编号测量日期环境条件检测结果及备注信息如下文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_low_quality_00",
+   "file": "gt_samples/images/gt_low_quality_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_low_quality_00.jpg",
+   "scene": "低清晰度(远拍/强压缩)",
+   "category": "low_quality",
+   "sha256": "438c8a4fb83fa815db064fdd82323cc283ad0d75cc8190a07faebdde68e69425",
+   "quad256": [
+    [
+     41.76,
+     60.18
+    ],
+    [
+     216.17,
+     46.72
+    ],
+    [
+     229.29,
+     217.0
+    ],
+    [
+     54.87,
+     230.43
+    ]
+   ],
+   "gt_text": "产品说明书请在使用前仔细Invoice date number description quantity unit price and total amount合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述增值税专用发票购买方名称纳税人",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_low_quality_01",
+   "file": "gt_samples/images/gt_low_quality_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_low_quality_01.jpg",
+   "scene": "低清晰度(远拍/强压缩)",
+   "category": "low_quality",
+   "sha256": "4b186e5b87543541f94637aa0a6df3409bbf7f6688b82c2c4a18b0624de5762d",
+   "quad256": [
+    [
+     21.8,
+     35.35
+    ],
+    [
+     230.31,
+     22.86
+    ],
+    [
+     241.94,
+     217.13
+    ],
+    [
+     33.42,
+     229.63
+    ]
+   ],
+   "gt_text": "会议纪要出席人员缺席人员增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形本报告由国家语言文字工作委员会",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_low_quality_02",
+   "file": "gt_samples/images/gt_low_quality_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_low_quality_02.jpg",
+   "scene": "低清晰度(远拍/强压缩)",
+   "category": "low_quality",
+   "sha256": "6eb5e1ebe3ea2cf31c4ce97d6ef1d7533e7e8f59fe398052527aa276e6aaf00b",
+   "quad256": [
+    [
+     83.15,
+     -11.02
+    ],
+    [
+     253.09,
+     -9.88
+    ],
+    [
+     251.74,
+     196.18
+    ],
+    [
+     81.77,
+     195.06
+    ]
+   ],
+   "gt_text": "会议纪要出席人员缺席人员合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议The quick brown fox jumps over the lazy dog near the river bank会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_low_quality_03",
+   "file": "gt_samples/images/gt_low_quality_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_low_quality_03.jpg",
+   "scene": "低清晰度(远拍/强压缩)",
+   "category": "low_quality",
+   "sha256": "72ad4387eb508cbed1c680769c0db0592ee2a72d67f9af8336f46864d85b904a",
+   "quad256": [
+    [
+     54.8,
+     -25.1
+    ],
+    [
+     231.02,
+     3.5
+    ],
+    [
+     194.95,
+     225.78
+    ],
+    [
+     18.71,
+     197.17
+    ]
+   ],
+   "gt_text": "文档扫描识别技术通过图像合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_low_quality_04",
+   "file": "gt_samples/images/gt_low_quality_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_low_quality_04.jpg",
+   "scene": "低清晰度(远拍/强压缩)",
+   "category": "low_quality",
+   "sha256": "8a338ac9a626b0a14e9cb345370975f86f9ae47655d963414f5b68db4798de98",
+   "quad256": [
+    [
+     -23.84,
+     3.25
+    ],
+    [
+     188.92,
+     -7.19
+    ],
+    [
+     199.83,
+     214.51
+    ],
+    [
+     -12.95,
+     224.96
+    ]
+   ],
+   "gt_text": "The quick br会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述Invoice date number description quantity unit price and total amount增值税专用发票购买方名称纳税人识别号地址电话",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_curved_00",
+   "file": "gt_samples/images/gt_curved_00.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_curved_00.jpg",
+   "scene": "曲面(书页锅底变形)",
+   "category": "curved",
+   "sha256": "2989ac041b3328bd949a581624de67e79fc7d259183e583ba8782f9927804547",
+   "quad256": [
+    [
+     7.72,
+     34.3
+    ],
+    [
+     187.37,
+     35.16
+    ],
+    [
+     186.54,
+     207.56
+    ],
+    [
+     6.89,
+     206.7
+    ]
+   ],
+   "gt_text": "Invoice date会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议本报告由国家语言文字工作委员会审定适用于现代汉语规范语法",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_curved_01",
+   "file": "gt_samples/images/gt_curved_01.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_curved_01.jpg",
+   "scene": "曲面(书页锅底变形)",
+   "category": "curved",
+   "sha256": "3665c29ebd42dbcb4263f349485156be1f2c3cb625cf03d91aa4c1f8fa6df79a",
+   "quad256": [
+    [
+     53.2,
+     53.45
+    ],
+    [
+     207.09,
+     36.47
+    ],
+    [
+     222.36,
+     174.83
+    ],
+    [
+     68.47,
+     191.82
+    ]
+   ],
+   "gt_text": "付款申请单申请部门申请人增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形增值税专用发票购买方名称纳税人识别号",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_curved_02",
+   "file": "gt_samples/images/gt_curved_02.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_curved_02.jpg",
+   "scene": "曲面(书页锅底变形)",
+   "category": "curved",
+   "sha256": "3ef4cd246b6de9afdcb4de3707bac10f50ee0662b79e13fe938f1ec0823e2b98",
+   "quad256": [
+    [
+     54.87,
+     54.8
+    ],
+    [
+     205.23,
+     36.93
+    ],
+    [
+     225.42,
+     206.71
+    ],
+    [
+     75.07,
+     224.59
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称文档扫描识别技术通过图像处理算法自动检测纸张边界并矫正透视变形增值税专用发票购买方名称纳税人识别号地址电话开户行及账号如下产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考会议纪要出席人员缺席人员列席人员主持人记录人及主要议题如下所述",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_curved_03",
+   "file": "gt_samples/images/gt_curved_03.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_curved_03.jpg",
+   "scene": "曲面(书页锅底变形)",
+   "category": "curved",
+   "sha256": "f6a9f9407c8583a07bc37ac5ea28369bf8fe048c6961454df114a84f0bed3ba3",
+   "quad256": [
+    [
+     36.4,
+     14.25
+    ],
+    [
+     172.12,
+     20.34
+    ],
+    [
+     165.8,
+     161.27
+    ],
+    [
+     30.09,
+     155.19
+    ]
+   ],
+   "gt_text": "文档扫描识别技术通过图像Invoice date number description quantity unit price and total amountInvoice date number description quantity unit price and total amountThe quick brown fox jumps over the lazy dog near the river",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  },
+  {
+   "id": "gt_curved_04",
+   "file": "gt_samples/images/gt_curved_04.jpg",
+   "path_rel": "tools\\benchmark\\gt_samples\\images\\gt_curved_04.jpg",
+   "scene": "曲面(书页锅底变形)",
+   "category": "curved",
+   "sha256": "3d03c49b95f9e4fefc60b5326086d178f9dfea362facaad60ae9ffe4fc765503",
+   "quad256": [
+    [
+     70.83,
+     3.14
+    ],
+    [
+     249.7,
+     18.45
+    ],
+    [
+     234.13,
+     200.39
+    ],
+    [
+     55.25,
+     185.08
+    ]
+   ],
+   "gt_text": "增值税专用发票购买方名称合同甲乙双方本着平等自愿诚实信用的原则经友好协商达成如下协议Invoice date number description quantity unit price and total amount本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究本报告由国家语言文字工作委员会审定适用于现代汉语规范语法研究产品说明书请在使用前仔细阅读本手册并妥善保管以备日后查阅参考",
+   "gt_source": "render_truth (perspective dst corners, no detector)"
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+  "_comment": "发布前图像质量验收基线。来源: v1.5.48-83 在 emulator-5554 上跑 p2 样张的真实 dump 输出，由 rms_robust.py 量尺测得。回归门禁只比对 lin（鲁棒线性 rms）；WPS 差距为已知几何差距（用户已选 C 接受），仅报告不阻断。",
+  "version": "1.5.49",
+  "version_code": 84,
+  "measured_at": "2026-11-23",
+  "emulator": "emulator-5554",
+  "sample": "user_p2_rot.jpg",
+  "target": 4000,
+  "target_line": {
+    "cy": 3218,
+    "half": 50,
+    "lin": 5.22,
+    "ang": 0.87,
+    "quad": 3.43,
+    "sag": -11.3,
+    "inlier": 19,
+    "candidates": 24
+  },
+  "full_page": {
+    "bands": 19,
+    "median_lin": 5.32,
+    "median_abs_ang": 1.15
+  },
+  "wps_reference": {
+    "lin": 1.25,
+    "median_lin": 1.20,
+    "note": "KNOWN GAP: 当前 lin/WPS≈4.18x，差距在下半页曲率；曲率场跨样本误伤已否决，用户选 C 接受。不作为阻断项。"
+  },
+  "gate": {
+    "lin_ratio_pass": [0.5, 1.2],
+    "lin_ratio_desc": "current_lin / baseline_lin 必须落在 [0.5,1.2]。>1.2=回归退化(阻断)；<0.5=疑似量尺/样张/定位改变(阻断，防误判为改善)。",
+    "min_inlier": 6,
+    "structure": {
+      "ink": [0.035, 0.10],
+      "cc25": [500, 1400],
+      "white": [0.88, 0.98],
+      "_desc": "跨页通用结构门，无需目标行cy。阈值取 v1.5.48-83 p2 实测(ink 0.059~0.064/cc25 821~866/white 0.936~0.941)的大余量，只拦全白页、黑楔吞页、CC腰斩等灾难回归，不做精细判定。cc25 下限 500 可拦矩形4x4桥接的CC腰斩(历史实测 1448→741/765→457)。"
+    }
+  }
+}

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.max
 import java.io.File
 import java.io.FileOutputStream
 
@@ -91,7 +92,13 @@ class ScanPipeline(private val context: Context) {
          */
         val enhance: ScanEnhancer.Mode = ScanEnhancer.Mode.BLACK_WHITE,
         /** 输出目标长边（px）。<= 0 表示保持矫正后的原始尺寸，不做任何放大。 */
-        val targetLongEdge: Int = 0
+        val targetLongEdge: Int = 0,
+        /**
+         * P1 曲面展平：书页"锅底"弯曲的自动拉平。默认开启。
+         * 用 5 次端侧 OCR 反馈选最优抛物线幅度；无弯曲页在 amp=0 胜出，
+         * 是恒等变换（不改动图像）。关闭可省去这部分时延。
+         */
+        val dewarp: Boolean = true
     )
 
     data class Result(
@@ -127,9 +134,11 @@ class ScanPipeline(private val context: Context) {
         //    三级串联约 100ms（同一张图有缓存，预览和保存只跑一次），
         //    比整页歪着输出好得多 —— 真机案例（v1.5.1）：拍屏幕上的斜报告，
         //    全图框进了增强页，输出整页歪 15°。
+        // 入口判据保持"只挡全图框"：用户手动拖的框（哪怕只想扫半页）必须尊重，
+        // 不能被内容安全门覆盖。内容安全门只作用于自动检测 recovered 的结果。
         if (quad == null || isNearlyFullFrame(quad, source.width, source.height)) {
             val recovered = runCatching { detectQuadCached(source) }.getOrNull()
-            if (recovered != null && !isNearlyFullFrame(recovered, source.width, source.height)) {
+            if (recovered != null && isQuadUsable(recovered, source.width, source.height)) {
                 quad = recovered
             } else {
                 // 检测不出（或只检出一个"全图框"）就明说，绝不能静默地把原图
@@ -157,6 +166,17 @@ class ScanPipeline(private val context: Context) {
             }
         }
         onStage(Stage.WARP, 0.3f)
+
+        // 1.2) （已移除）书沟封边步骤。
+        //      原先在 warp 之后按"纸面亮度台阶"裁掉右侧一条竖带，用来去掉书脊
+        //      黑带。现在书沟判据前移到**四边形检测**里（TextSeedDetector 的
+        //      "右边收口"），裁切位置在透视变换之前就定好，既能保住页面真实的
+        //      斜边/梯形关系，也不会把整页横向压扁。
+        //      留在这里反而是有害的：它用 textColumnRange(12% 阈值) 判断"裁切点
+        //      必须在正文之外"，而纸面左右边缘的暗带本身就被算成墨迹，范围退化成
+        //      [0,1283]/[0,1373]，于是裁切点落进正文 —— 模拟器实测每行最后一个
+        //      汉字被切掉半截（"训练"、"成为"、"PromptOps"）。
+        onStage(Stage.WARP, 0.31f)
 
         // 1.5) 自动端正：检测文字行倾角，倾斜 >= 0.3° 就转平。
         // 透视矫正只能拉正四边形框本身；手持拍书时框内文字行往往还歪着
@@ -221,6 +241,40 @@ class ScanPipeline(private val context: Context) {
             }.getOrElse { e ->
                 Log.w(TAG, "边缘裁剪失败，保留原框", e)
             }
+            // 1.7.1) 斜边书沟清理：warp 输出右边缘的暗带会在 Sauvola 下变成
+            //   一条黑斜带、吞掉每行最后一个字（对标 WPS：其右界干净、不缺字）。
+            //   在灰度域沿斜边涂白窄带，正文不受影响。必须在增强**之前**做。
+            runCatching {
+                val deGuttered = DocumentGeometry.trimSlantedRightEdge(current)
+                if (deGuttered !== current) {
+                    if (current !== source) current.recycle()
+                    current = deGuttered
+                }
+            }.getOrElse { e ->
+                Log.w(TAG, "斜边书沟清理失败，保留原图", e)
+            }
+        }
+
+        // 1.8) 曲面展平（自动，默认开启）：翻拍书页"锅底"弯曲会把文字行压成弧线，
+        //      透视变换拉不平（那是射影畸变，这是非线性物理弯曲）。
+        //      v1.5.26 起改用**行基线场**：直接测每行在各竖条带上的墨迹重心，跨
+        //      条带取中值当行基线，残差拟合 dy=a+b·r 的位移场。相比旧的"OCR 字数
+        //      选档"，它不会为了多认一两个字把平直页拉弯（真机教训：p36 曲率
+        //      0.55% → 3.4%），也不再占用 OCR 的时延。
+        if (options.dewarp && options.enhance != ScanEnhancer.Mode.ORIGINAL) {
+            onStage(Stage.WARP, 0.37f)
+            val dw = runCatching { dewarpByLines(current) }.getOrElse { e ->
+                Log.w(TAG, "曲面展平失败，保留原图", e)
+                warnings += "曲面展平失败：${e.describe()}"
+                DewarpOutcome(current, 0, false)
+            }
+            if (dw.applied && dw.bitmap !== current) {
+                if (current !== source) current.recycle()
+                current = dw.bitmap
+                Log.i(TAG, "行基线展平：最大位移 ${dw.ampPx}px（输出尺度）")
+            } else if (dw.bitmap !== current) {
+                dw.bitmap.recycle()
+            }
         }
 
         // 2) 增强（去阴影 / 二值化 / 灰度）
@@ -252,6 +306,10 @@ class ScanPipeline(private val context: Context) {
         // 不打扰用户），文件名固定每次覆盖，供微信外发需用文件管理器获取。
         val diagDump = options.enhance == ScanEnhancer.Mode.BLACK_WHITE && isSelfuseBuild()
         if (diagDump) runCatching { saveDiagImage(current, "input") }
+        // 诊断转储：增强前的全分辨率图（DebugScanActivity --es dump 1 才写）。
+        // 用于离线复现「二值化把字糊掉」与 WPS 对拍，release 构建恒为 null。
+        if (debugDumpDir != null) dumpBitmap(current, "preenh")
+
         if (options.enhance != ScanEnhancer.Mode.ORIGINAL) {
             onStage(Stage.ENHANCE, 0.4f)
             current = runCatching {
@@ -461,6 +519,190 @@ class ScanPipeline(private val context: Context) {
         return q
     }
 
+    /** 曲面展平结果。 */
+    private data class DewarpOutcome(
+        val bitmap: Bitmap,
+        /** 选中的幅度（工作图尺度 px）；0 = 未拉平。 */
+        val ampPx: Int,
+        val applied: Boolean
+    )
+
+    /**
+     * P1 曲面展平：OCR 反馈闭环选最优抛物线幅度。
+     *
+     * 与 tools/benchmark/dewarp.py 的 [dewarp_ocr_feedback] 同算法：
+     * 对候选幅度各拉平一次 → OCR → 取"识别字数最多"者。benchmark 用
+     * rapidocr 的 Σ(置信度×字数) 打分；端侧 ML Kit 的识别结果无逐行置信度，
+     * 退化为归一化字数（fullText 已去行首尾空白，长度即字数），这是无置信度
+     * 时的等价口径 —— 弯曲页拉平后字数骤增的信号依然成立。
+     *
+     * 工作图长边 [DEWARP_WORK_EDGE]，候选幅度按工作图尺度给出（对应 benchmark
+     * 416 尺度的 0/8/16/24/32 × 缩放系数）。ML Kit 对小图单字识别差，故工作图
+     * 取 1200 而非 416；关键是比较各幅度的**相对**字数，与绝对识别率无关。
+     *
+     * 选出幅度后按比例放大到全图宽度，对原图做一次 remap 拉平（保细节）。
+     * 全程失败由调用方的 runCatching 兜底为恒等。
+     */
+    private suspend fun dewarpByLines(full: Bitmap): DewarpOutcome {
+        val work = downscaleForDewarp(full)
+        if (work.width < 64 || work.height < 64) {
+            if (work !== full) work.recycle()
+            return DewarpOutcome(full, 0, false)
+        }
+        // 两程展平的编排与闸门都在 DocumentGeometry.planDewarp（jvmcheck 同步）：
+        //   第一程 = 行基线场（弯曲，曲率闸门）；
+        //   第二程 = 梯形扭转剪切场（残余斜率离散，离散 + 曲率双闸门）。
+        // 两个场最后用 applyLineTwist 单次重采样应用，不做二次插值。
+        var plan: DocumentGeometry.DewarpPlan? = null
+        try {
+            val rgba = org.opencv.core.Mat()
+            val gray = org.opencv.core.Mat()
+            try {
+                org.opencv.android.Utils.bitmapToMat(work, rgba)
+                org.opencv.imgproc.Imgproc.cvtColor(
+                    rgba, gray, org.opencv.imgproc.Imgproc.COLOR_RGBA2GRAY
+                )
+                // ★ 调试转储（DebugScanActivity --es dump 1）：把展平工作灰度
+                //   落盘，离线原型/桌面 jvmcheck 在与端侧完全相同的输入上迭代，
+                //   消除"离线有效、真机恶化"的输入偏差。
+                dumpDewarpGray(gray)
+                plan = DocumentGeometry.planDewarp(gray)
+            } finally {
+                rgba.release(); gray.release()
+            }
+        } finally {
+            if (work !== full) work.recycle()
+        }
+        val p = plan ?: return DewarpOutcome(full, 0, false)
+        val f = p.field
+        val t = p.twist
+        val angleTable = p.angleField
+        // ★ p48 这类页第一程曲率闸门拒绝、但第二程扭转有效：field 为 null 仍须应用 twist。
+        if (f == null && t == null && angleTable == null) {
+            Log.i(
+                TAG,
+                "两程展平放弃：曲率 %.2f%%→%.2f%% 斜率离散 %.4f→%.4f twist=%s".format(
+                    p.curvBefore * 100, p.curvAfter * 100,
+                    p.spreadBefore, p.spreadAfter, p.twistRejected
+                )
+            )
+            return DewarpOutcome(full, 0, false)
+        }
+
+        // 放大到全图尺度后的最大位移（两场取较大者）；太小说明本来就直，不做无意义的插值重采样
+        val maxShiftFull = max(
+            max(
+                f?.let { it.maxShift() * full.width.toDouble() / it.workW } ?: 0.0,
+                t?.maxShift(full.width) ?: 0.0
+            ),
+            angleTable?.let { it.maxAbsSlope().toDouble() * full.width / 2.0 } ?: 0.0
+        )
+        if (maxShiftFull < DEWARP_MIN_SHIFT) return DewarpOutcome(full, 0, false)
+
+        val src = org.opencv.core.Mat()
+        try {
+            org.opencv.android.Utils.bitmapToMat(full, src)
+            var warped = DocumentGeometry.applyLineTwist(src, f, t, angleTable)
+            // 第四程：逐行拉直（对标 WPS 的横平竖直）。书页下部物理卷曲使文字行
+            // 随 y 产生位置相关倾斜，单一角度旋转/对称碗状场都拉不平。此处用形态学
+            // 行带逐行测斜率、稳健拟合 k(y) 后生成全页剪切场；测量转灰度、应用保通道；
+            // 斜幅度不足则原样返回；失败则保留两程结果。debugDisableThirdPass 复用为
+            // 本程 A/B 开关（release 恒 false）。
+            var rcApplied = false
+            // v1.5.45：全页线性梯度场已采纳时，第四程逐行拉直是负作用（实测
+            // 把已拉平的下半页重新扭斜），必须跳过；其余页保持原行为。
+            if (!p.fullPageTwist && !debugDisableThirdPass) runCatching {
+                val refined = DocumentGeometry.lineStraighten(warped)
+                if (!refined.empty()) {
+                    // 拒绝路径返回 src.clone()（非空但逐像素相同），不能用 empty() 判断是否真采纳。
+                    val diff = org.opencv.core.Mat()
+                    org.opencv.core.Core.absdiff(warped, refined, diff)
+                    val flat = org.opencv.core.Mat()
+                    if (diff.channels() == 1) diff.copyTo(flat)
+                    else org.opencv.imgproc.Imgproc.cvtColor(
+                        diff, flat, org.opencv.imgproc.Imgproc.COLOR_BGRA2GRAY
+                    )
+                    val changed = org.opencv.core.Core.countNonZero(flat)
+                    flat.release()
+                    diff.release()
+                    warped.release()
+                    warped = refined
+                    rcApplied = changed > 0
+                    Log.i(
+                        TAG, "第四程逐行拉直：changedPixels=$changed（%s）".format(
+                            if (rcApplied) "采纳" else "未采纳"
+                        )
+                    )
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "残余曲率细展平失败，保留两程结果", e)
+            }
+            val out = Bitmap.createBitmap(full.width, full.height, Bitmap.Config.ARGB_8888)
+            org.opencv.android.Utils.matToBitmap(warped, out)
+            warped.release()
+            Log.i(
+                TAG,
+                "两程展平采纳：曲率 %.2f%%→%.2f%% 斜率离散 %.4f→%.4f twist=%s(全页=%s,角度表=%s)，最大位移 %dpx，逐行拉直=%s".format(
+                    p.curvBefore * 100, p.curvAfter * 100,
+                    p.spreadBefore, p.spreadAfter, p.twistApplied, p.fullPageTwist, angleTable != null,
+                    maxShiftFull.toInt(), rcApplied
+                )
+            )
+            return DewarpOutcome(out, maxShiftFull.toInt(), true)
+        } finally {
+            src.release()
+        }
+    }
+
+    /** 调试转储目录（仅 DebugScanActivity 设置；release 构建恒为 null）。 */
+    @Volatile var debugDumpDir: File? = null
+
+    /** 当前处理页的转储文件名前缀。 */
+    @Volatile var debugDumpStem: String? = null
+
+    /** 调试开关：true 时跳过第三程，用于同版本 A/B 对比（release 恒为 false）。 */
+    @Volatile var debugDisableThirdPass: Boolean = false
+
+    /** 把增强前的全分辨率 Bitmap 原样落盘，供二值化离线迭代。 */
+    private fun dumpBitmap(bmp: Bitmap, suffix: String) {
+        val dd = debugDumpDir ?: return
+        runCatching {
+            java.io.FileOutputStream(
+                File(dd, "${debugDumpStem ?: "dw"}_${suffix}.png")
+            ).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    /** 把展平工作灰度落盘，供离线在端侧同款输入上迭代算法。 */
+    private fun dumpDewarpGray(gray: org.opencv.core.Mat) {
+        val dd = debugDumpDir ?: return
+        runCatching {
+            val bmp = Bitmap.createBitmap(gray.cols(), gray.rows(), Bitmap.Config.ARGB_8888)
+            try {
+                org.opencv.android.Utils.matToBitmap(gray, bmp)
+                java.io.FileOutputStream(
+                    File(dd, "${debugDumpStem ?: "dw"}_dwgray.png")
+                ).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                bmp.recycle()
+            }
+        }
+    }
+
+
+    /** 曲面展平工作图：长边压到 [DEWARP_WORK_EDGE] 以控 OCR 时延。 */
+    private fun downscaleForDewarp(src: Bitmap): Bitmap {
+        val longest = maxOf(src.width, src.height)
+        if (longest <= DEWARP_WORK_EDGE) return src
+        val k = DEWARP_WORK_EDGE.toFloat() / longest
+        return Bitmap.createScaledBitmap(
+            src,
+            maxOf((src.width * k).toInt(), 1),
+            maxOf((src.height * k).toInt(), 1),
+            true
+        )
+    }
+
     /**
      * 判断四边形是否几乎就是整幅画面 —— 裁剪页在检测完成/失败前给的
      * "全图默认框"（四角内缩 2%）就是这个形态，拿它做透视变换只会把
@@ -472,6 +714,30 @@ class ScanPipeline(private val context: Context) {
             q.tr.x >= w - m && q.tr.y <= m &&
             q.br.x >= w - m && q.br.y >= h - m &&
             q.bl.x <= m && q.bl.y >= h - m
+    }
+
+    /**
+     * 内容安全门：四边形必须"像个整页"，才允许喂给 warpToRect。
+     *
+     * v1.5.49（P0-1）新增。原先只挡"全图框"（isNearlyFullFrame），但真机上还见过
+     * 另一类误检：文本种子抓住页内一栏/一段表格，框住整页的一小块细长条，
+     * warp 后把正文放大裁掉、标题页码全丢。这里补三道几何判据：
+     *   1. 不是全图框；
+     *   2. 面积占画幅 ≥3%（过小=页内栏/碎片；正常整页 30%~80%）；
+     *   3. 宽高比 0.25~4.0 —— 刻意取极宽区间：A4 竖 0.71/横 1.41、整摊 ~1.4、
+     *      宽表格都落在内；只拦细长竖条(<0.25)与极扁残条(>4.0)。
+     *
+     * 阈值刻意保守：这是最后一道防线，不是主动筛选。宁可漏拦一个误检，也不能
+     * 误伤正常页导致回退原图。三道都是纯几何，不改像素算法。
+     */
+    private fun isQuadUsable(q: DocumentGeometry.Quad, w: Int, h: Int): Boolean {
+        if (isNearlyFullFrame(q, w, h)) return false
+        val areaRatio = q.area() / (w.toDouble() * h)
+        if (areaRatio < QUAD_MIN_AREA_RATIO) return false
+        val r = q.toRectF()
+        if (r.width() <= 0 || r.height() <= 0) return false
+        val aspect = r.width() / r.height()
+        return aspect in QUAD_MIN_ASPECT..QUAD_MAX_ASPECT
     }
 
     /**
@@ -625,6 +891,21 @@ class ScanPipeline(private val context: Context) {
 
         /** 方向消歧探针图长边上限。 */
         private const val ORI_PROBE_EDGE = 2000
+
+        /** 曲面展平 OCR 反馈工作图长边：与方向探针同量级，兼顾 OCR 识别与时延。 */
+        private const val DEWARP_WORK_EDGE = 1200
+
+        /** 行基线展平的最小位移门槛（输出尺度像素）：更小说明本来就直，不做重采样。 */
+        private const val DEWARP_MIN_SHIFT = 1.2
+
+        /** 内容安全门：整页框面积占画幅下限（页内栏/碎片被挡；正常整页 0.3~0.8）。 */
+        private const val QUAD_MIN_AREA_RATIO = 0.03
+
+        /** 内容安全门：极宽容高比区间（只拦细长竖条/极扁残条，避免误伤宽表格）。 */
+        private const val QUAD_MIN_ASPECT = 0.25
+        private const val QUAD_MAX_ASPECT = 4.00
+
+        /** 展平闸门已移入 DocumentGeometry.DW_* 常量（planDewarp，jvmcheck 同步）。 */
     }
 }
 

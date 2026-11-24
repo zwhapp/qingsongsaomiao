@@ -52,6 +52,9 @@ tools/train/evalout_v*/
 # jvmcheck 桌面测试的构建缓存，不进版本库
 tools/jvmcheck/build/
 
+# Kotlin 编译器会话缓存（gradle 运行时生成）
+.kotlin/
+
 # --- 内部调试图片与算法对比图（2026-10-24 合规整改）---
 # tools/ 下累计 190+ 张对比图/热力图，其中 book2.jpg、photo_full.jpg、
 # text_photo_full.jpg 等是真实出版物书页照片——受版权保护的出版物内容，
@@ -75,3 +78,17 @@ tools/**/dl/
 # deploy_fn.log 等可能含环境标识；.wrangler/ 内含 Cloudflare 账号信息。
 tools/**/*.log
 tools/counter/.wrangler/
+
+# --- benchmark 对拍图与 Python 缓存（可再生的中间产物） ---
+tools/benchmark/out/
+tools/benchmark/__pycache__/
+tools/**/__pycache__/
+tools/benchmark/real_pairs/device_run/*.xml
+
+# --- 实验模型权重与中间产物（体积大、可由训练脚本再生、非交付物） ---
+tools/benchmark/**/ml_models/
+tools/train/out_*/*.keras
+tools/train/out_*/*.tflite
+
+# --- debug 调试用真实书页照片（版权合规，公开仓库不分发；历史已有同类整改） ---
+app/src/debug/assets/

@@ -1,0 +1,27 @@
+{
+  "envId": "artistic-prawn-d3g7qqqfce3010645",
+  "functionRoot": ".",
+  "functions": [
+    {
+      "name": "qingsong-dl-counter",
+      "runtime": "Nodejs18.15",
+      "timeout": 10,
+      "memorySize": 128,
+      "installDependency": true,
+      "envVariables": {
+        "TCB_ENV": "artistic-prawn-d3g7qqqfce3010645"
+      }
+    },
+    {
+      "name": "qingsong-site-api",
+      "runtime": "Nodejs18.15",
+      "timeout": 20,
+      "memorySize": 256,
+      "installDependency": true,
+      "envVariables": {
+        "TCB_ENV": "artistic-prawn-d3g7qqqfce3010645",
+        "ADMIN_TOKEN": "241dbcf7ef71ed7a39f2714defac602f"
+      }
+    }
+  ]
+}

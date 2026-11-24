@@ -1,0 +1,417 @@
+{
+ "schema": 1,
+ "benchmark_id": "qss-doc-scan-v1",
+ "version_lock": "v1.5.21-57",
+ "run_at": "2026-11-18T22:41:34",
+ "env": {
+  "python": "3.13.14",
+  "cv2": "5.0.0",
+  "numpy": "2.5.4"
+ },
+ "manifest_sha": 3375,
+ "gt_provenance": {
+  "source": "tools/train/real_labels.json",
+  "status": "SELF_REFERENTIAL_SUSPECTED",
+  "detail": "经逐点核验，quad256 与 TextSeedDetector 复刻输出偏差 <0.26px(256空间)，判定该 GT 为文本种子检测器回标，非独立人工标注。因此 textseed 的 'vs GT IoU≈1.0' 属自证，不可作为质量证据；裁决请以 'vs GPL 参考基准' 列为准，或后续补真正的人工标注 GT。"
+ },
+ "metric_defs": {
+  "boundary_iou_vs_gpl": {
+   "desc": "预测 Quad 与 GPL 分割模型参考基准的掩膜交并比（256 空间）。GPL 不可外发但作独立评估基准有效，是边界算法的有效裁决列。",
+   "unit": "IoU",
+   "direction": "higher",
+   "target": 0.85,
+   "source": "compare3way.quad_iou (GPL ref)",
+   "tool": "eval_real.py / compare3way.py"
+  },
+  "boundary_iou_vs_gt": {
+   "desc": "预测 Quad 与 real_labels.json 的掩膜交并比（256 空间）。注意：该 GT 疑为 textseed 回标（自证），textseed 的该项≈1.0 不可作质量证据，仅供观察模型与回标源的一致性。",
+   "unit": "IoU",
+   "direction": "higher",
+   "target": null,
+   "source": "compare3way.quad_iou (self-referential GT)",
+   "tool": "real_labels.json"
+  },
+  "corner_err_pct": {
+   "desc": "4 角平均欧氏距离 / 图像短边",
+   "unit": "%",
+   "direction": "lower",
+   "target": 2.0,
+   "source": "derived",
+   "tool": "real_labels.json"
+  },
+  "hit_rate": {
+   "desc": "成功返回可信 Quad 的样本占比",
+   "unit": "ratio",
+   "direction": "higher",
+   "target": 0.95,
+   "source": "detector != None",
+   "tool": "benchmark"
+  },
+  "skew_err_deg": {
+   "desc": "合成旋转回归 |估计角 - GT 角|",
+   "unit": "deg",
+   "direction": "lower",
+   "target": 1.0,
+   "source": "diag_skew_ink synthetic",
+   "tool": "diag_skew_ink.py"
+  },
+  "paper_uniformity_gap": {
+   "desc": "去阴影后 空白区纸面 - 文字区纸面（分块 P90 口径）",
+   "unit": "gray level",
+   "direction": "lower",
+   "target": 0.5,
+   "source": "two_scale_test.paper_gap",
+   "tool": "two_scale_test.py"
+  },
+  "bin_black_cc": {
+   "desc": "二值化黑连通域个数（越少越连贯，须防过糊）",
+   "unit": "count",
+   "direction": "lower",
+   "target": null,
+   "source": "diag_bin_hyst",
+   "tool": "diag_bin_hyst.py"
+  }
+ },
+ "pending_metrics": {
+  "high_light_ocr_chars": {
+   "reason": "本机无 OCR 引擎（无 tesseract/pytesseract），反光样本 GT 缺失"
+  },
+  "ocr_cer": {
+   "reason": "无 OCR 引擎 + 无 GT 文本，端到端 CER 无法离线复现"
+  },
+  "orientation_accuracy": {
+   "reason": "0/90/180 GT 标签未建，需扩充 benchmark 标注"
+  },
+  "dewarp_gain": {
+   "reason": "曲面 GT 与量化口径未定，属 P1 阶段"
+  },
+  "e2e_latency_ms": {
+   "reason": "端侧 onStage 打点需真机，Python 复刻计时仅作相对参考，不作验收"
+  }
+ },
+ "boundary": {
+  "per_sample": {
+   "gpl": [
+    {
+     "id": "book2_raw",
+     "category": "curved_book",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 1.0,
+     "iou_vs_gt": 0.88773914403378,
+     "corner_err_pct": 4.135039894500469,
+     "ms": 94.4
+    },
+    {
+     "id": "photo_moved",
+     "category": "tilted",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 1.0,
+     "iou_vs_gt": 0.8641774104362504,
+     "corner_err_pct": 4.3187248369621605,
+     "ms": 93.9
+    },
+    {
+     "id": "text_photo_moved",
+     "category": "tilted_text",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 1.0,
+     "iou_vs_gt": 0.8959179846221167,
+     "corner_err_pct": 3.389390755381861,
+     "ms": 97.8
+    },
+    {
+     "id": "text_photo_full",
+     "category": "text_flat",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 1.0,
+     "iou_vs_gt": 0.7023085047528039,
+     "corner_err_pct": 11.331139098647549,
+     "ms": 91.0
+    },
+    {
+     "id": "photo_full",
+     "category": "photo_nogt",
+     "has_gt": false,
+     "hit": true,
+     "iou_vs_gpl": 1.0,
+     "iou_vs_gt": null,
+     "corner_err_pct": null,
+     "ms": 94.0
+    }
+   ],
+   "v3": [
+    {
+     "id": "book2_raw",
+     "category": "curved_book",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.8162309793211081,
+     "iou_vs_gt": 0.7517529105960988,
+     "corner_err_pct": 8.615229658019553,
+     "ms": 1641.1
+    },
+    {
+     "id": "photo_moved",
+     "category": "tilted",
+     "has_gt": true,
+     "hit": false,
+     "iou_vs_gpl": null,
+     "iou_vs_gt": null,
+     "corner_err_pct": null,
+     "ms": 1635.5
+    },
+    {
+     "id": "text_photo_moved",
+     "category": "tilted_text",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.7556435543672914,
+     "iou_vs_gt": 0.7742627210575443,
+     "corner_err_pct": 7.487978913190546,
+     "ms": 1631.7
+    },
+    {
+     "id": "text_photo_full",
+     "category": "text_flat",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.4229641539771115,
+     "iou_vs_gt": 0.5459047434092343,
+     "corner_err_pct": 19.23793733748535,
+     "ms": 1631.7
+    },
+    {
+     "id": "photo_full",
+     "category": "photo_nogt",
+     "has_gt": false,
+     "hit": true,
+     "iou_vs_gpl": 0.6266924564796905,
+     "iou_vs_gt": null,
+     "corner_err_pct": null,
+     "ms": 1630.3
+    }
+   ],
+   "textseed": [
+    {
+     "id": "book2_raw",
+     "category": "curved_book",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.8869111036041889,
+     "iou_vs_gt": 0.9945383615084525,
+     "corner_err_pct": 0.05499464780292292,
+     "ms": 31.4
+    },
+    {
+     "id": "photo_moved",
+     "category": "tilted",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.8641774104362504,
+     "iou_vs_gt": 1.0,
+     "corner_err_pct": 0.012658232300731485,
+     "ms": 36.6
+    },
+    {
+     "id": "text_photo_moved",
+     "category": "tilted_text",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.8959179846221167,
+     "iou_vs_gt": 1.0,
+     "corner_err_pct": 0.011354062102348413,
+     "ms": 29.5
+    },
+    {
+     "id": "text_photo_full",
+     "category": "text_flat",
+     "has_gt": true,
+     "hit": true,
+     "iou_vs_gpl": 0.7023085047528039,
+     "iou_vs_gt": 1.0,
+     "corner_err_pct": 0.01852766885779103,
+     "ms": 27.8
+    },
+    {
+     "id": "photo_full",
+     "category": "photo_nogt",
+     "has_gt": false,
+     "hit": true,
+     "iou_vs_gpl": 0.5890909090909091,
+     "iou_vs_gt": null,
+     "corner_err_pct": null,
+     "ms": 37.6
+    }
+   ]
+  },
+  "summary": {
+   "gpl": {
+    "hit_rate": 1.0,
+    "mean_iou_vs_gpl": 1.0,
+    "mean_iou_vs_gt": 0.8375,
+    "mean_corner_err_pct": 5.794,
+    "mean_ms": 94.2,
+    "n_gt": 4
+   },
+   "v3": {
+    "hit_rate": 0.8,
+    "mean_iou_vs_gpl": 0.6649,
+    "mean_iou_vs_gt": 0.6906,
+    "mean_corner_err_pct": 11.78,
+    "mean_ms": 1634.1,
+    "n_gt": 4
+   },
+   "textseed": {
+    "hit_rate": 1.0,
+    "mean_iou_vs_gpl": 0.8373,
+    "mean_iou_vs_gt": 0.9986,
+    "mean_corner_err_pct": 0.024,
+    "mean_ms": 32.6,
+    "n_gt": 4
+   }
+  }
+ },
+ "skew": {
+  "synthetic": [
+   {
+    "id": "photo_moved",
+    "gt_deg": -15.0,
+    "est_A_hough": -13.85,
+    "est_C_ink": -16.5,
+    "err_A": 1.15,
+    "err_C": 1.5
+   },
+   {
+    "id": "text_photo_moved",
+    "gt_deg": -15.0,
+    "est_A_hough": -14.96,
+    "est_C_ink": -16.5,
+    "err_A": 0.04,
+    "err_C": 1.5
+   },
+   {
+    "id": "text_photo_full",
+    "gt_deg": -15.0,
+    "est_A_hough": -14.99,
+    "est_C_ink": -16.5,
+    "err_A": 0.01,
+    "err_C": 1.5
+   }
+  ],
+  "realtime": [
+   {
+    "id": "book2_raw",
+    "A_hough": 0.94,
+    "C_ink": 1.25
+   },
+   {
+    "id": "photo_moved",
+    "A_hough": -0.91,
+    "C_ink": -1.25
+   },
+   {
+    "id": "text_photo_moved",
+    "A_hough": 1.01,
+    "C_ink": -1.0
+   },
+   {
+    "id": "text_photo_full",
+    "A_hough": -0.99,
+    "C_ink": -1.0
+   },
+   {
+    "id": "photo_full",
+    "A_hough": -1.0,
+    "C_ink": -1.25
+   }
+  ],
+  "summary": {
+   "mean_err_A_hough": 0.4,
+   "mean_err_C_ink": 1.5,
+   "n_synthetic": 3
+  }
+ },
+ "enhance": {
+  "paper_uniformity": [
+   {
+    "id": "book2_raw",
+    "raw_gap": 0.04,
+    "deshadow_gap": 3.97,
+    "deshadow_ms": 1530.3,
+    "raw_paper_dense": 170.2,
+    "raw_paper_blank": 170.2,
+    "sh_paper_dense": 240.1,
+    "sh_paper_blank": 244.1
+   },
+   {
+    "id": "photo_moved",
+    "raw_gap": -13.24,
+    "deshadow_gap": -2.43,
+    "deshadow_ms": 1768.9,
+    "raw_paper_dense": 185.9,
+    "raw_paper_blank": 172.7,
+    "sh_paper_dense": 247.4,
+    "sh_paper_blank": 245.0
+   },
+   {
+    "id": "text_photo_moved",
+    "raw_gap": -9.37,
+    "deshadow_gap": -4.21,
+    "deshadow_ms": 1793.9,
+    "raw_paper_dense": 182.8,
+    "raw_paper_blank": 173.4,
+    "sh_paper_dense": 247.1,
+    "sh_paper_blank": 242.9
+   },
+   {
+    "id": "text_photo_full",
+    "raw_gap": -6.85,
+    "deshadow_gap": 0.65,
+    "deshadow_ms": 1776.8,
+    "raw_paper_dense": 177.9,
+    "raw_paper_blank": 171.0,
+    "sh_paper_dense": 245.8,
+    "sh_paper_blank": 246.5
+   }
+  ],
+  "binarization": [
+   {
+    "id": "book2_raw",
+    "ink_pct_current": 6.72,
+    "ink_pct_hyst": 9.55,
+    "cc_current": 2619,
+    "cc_hyst": 1281
+   },
+   {
+    "id": "photo_moved",
+    "ink_pct_current": 13.54,
+    "ink_pct_hyst": 15.61,
+    "cc_current": 2073,
+    "cc_hyst": 1805
+   },
+   {
+    "id": "text_photo_moved",
+    "ink_pct_current": 15.27,
+    "ink_pct_hyst": 17.76,
+    "cc_current": 1844,
+    "cc_hyst": 1484
+   },
+   {
+    "id": "text_photo_full",
+    "ink_pct_current": 13.06,
+    "ink_pct_hyst": 15.8,
+    "cc_current": 1880,
+    "cc_hyst": 1454
+   }
+  ],
+  "summary": {
+   "mean_deshadow_gap": -0.51,
+   "mean_raw_gap": -7.36
+  }
+ },
+ "elapsed_sec": 20.3
+}
