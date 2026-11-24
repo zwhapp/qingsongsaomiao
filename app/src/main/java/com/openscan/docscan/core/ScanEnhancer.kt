@@ -82,7 +82,13 @@ object ScanEnhancer {
             // Sauvola 闭包整体长粗，OCR 反而出错（"盐类"→"益类"、
             // "持续被腐蚀"→"特续校鸡蚀"）。清晰页本就没有信息丢失型高光，
             // 直接跳过抑制，保留原始灰度分层，笔画恢复 WPS 的细宋体观感。
-            if (doGlare && !sharpPage) suppressGlareCore(bgr)
+            // ★ v1.5.51：BW 模式默认跳过反光抑制。12 页真实样本干净 A/B 证实
+            // suppressGlareCore 对 OCR 弊大于利（8 页有益/2 页持平/2 页小幅有损，
+            // 总收益 0.814 vs 损失 0.079，净降 CER 0.061）。且 mean 判据不成立：
+            // p20(mean195.9) glare 有益 -0.060、p21(mean197.3) 有害 +0.093，
+            // 纸面均值差 1.4 却符号相反，任何阈值都会误伤。灰度/去阴影模式保留
+            // 原有抑制逻辑（那些模式不做 Sauvola 二值化，不会被闭包糊字）。
+            if (doGlare && mode != Mode.BLACK_WHITE && !sharpPage) suppressGlareCore(bgr)
 
             estimateBackground(bgr, background)
 
