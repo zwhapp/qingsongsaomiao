@@ -58,14 +58,20 @@ fun main(args: Array<String>) {
         }
         // normal 分支诊断：normalize(背景除法+flatten) → gray → 提白 → binarize。
         // 复刻 ScanEnhancer.enhance(BLACK_WHITE) 的非清晰页路径，输入为 preenh 彩色图。
-        // 用法：--bwnormal <preenh.png> <out.png> [kWeak]
+        // 用法：--bwnormal <preenh.png> <out.png> [kWeak] [noglare]
+        //   noglare=1 时跳过 suppressGlareCore，用于「只差 glare 一步」的干净 A/B 对照。
         if (args[0] == "--bwnormal" && args.size >= 3) {
             val bgr = Imgcodecs.imread(args[1])
             require(!bgr.empty()) { "cannot read ${args[1]}" }
             val kw = if (args.size >= 4) args[3].toDouble() else 0.22
+            val noGlare = args.size >= 5 && args[4] == "1"
             // app 顺序：normal 分支先做 P0 反光抑制，再 estimateBg→divide→flatten
-            val gi = InkSkew.suppressGlareCore(bgr)
-            println("glare applied=${gi.applied} frac=%.5f range=%.2f inkFrac=%.3f skip=${gi.skip}".format(gi.frac, gi.remapRange, gi.inkFrac))
+            if (noGlare) {
+                println("glare SKIPPED by flag (clean A/B)")
+            } else {
+                val gi = InkSkew.suppressGlareCore(bgr)
+                println("glare applied=${gi.applied} frac=%.5f range=%.2f inkFrac=%.3f skip=${gi.skip}".format(gi.frac, gi.remapRange, gi.inkFrac))
+            }
             val norm = Mat()
             InkSkew.normalizeForSmoke(bgr, norm)
             val gray = Mat()
