@@ -667,9 +667,10 @@ class ScanPipeline(private val context: Context) {
     private fun dumpBitmap(bmp: Bitmap, suffix: String) {
         val dd = debugDumpDir ?: return
         runCatching {
+            // JPEG 而非 PNG：4000px PNG 压缩耗时且易 OOM，JPEG q95 足够做算法诊断。
             java.io.FileOutputStream(
-                File(dd, "${debugDumpStem ?: "dw"}_${suffix}.png")
-            ).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                File(dd, "${debugDumpStem ?: "dw"}_${suffix}.jpg")
+            ).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         }
     }
 

@@ -42,6 +42,101 @@ fun main(args: Array<String>) {
             println("trimdark -> ${args[2]}")
             return
         }
+        // 黑白二值化诊断：对灰度图跑端侧同款 binarizeBlackWhite，输出二值图。
+        // 用法：--bw <gray.png> <out.png> [kWeak]
+        if (args[0] == "--bw" && args.size >= 3) {
+            val g = Imgcodecs.imread(args[1], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!g.empty()) { "cannot read ${args[1]}" }
+            val kw = if (args.size >= 4) args[3].toDouble() else 0.22
+            val bin = Mat()
+            InkSkew.binarizeBlackWhite(g, bin, kw)
+            Imgcodecs.imwrite(args[2], bin)
+            val ink = bin.total() - Core.countNonZero(bin)
+            println("bw -> ${args[2]}  kWeak=$kw ink=%.4f".format(ink.toDouble() / bin.total()))
+            g.release(); bin.release()
+            return
+        }
+        // normal 分支诊断：normalize(背景除法+flatten) → gray → 提白 → binarize。
+        // 复刻 ScanEnhancer.enhance(BLACK_WHITE) 的非清晰页路径，输入为 preenh 彩色图。
+        // 用法：--bwnormal <preenh.png> <out.png> [kWeak]
+        if (args[0] == "--bwnormal" && args.size >= 3) {
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val kw = if (args.size >= 4) args[3].toDouble() else 0.22
+            // app 顺序：normal 分支先做 P0 反光抑制，再 estimateBg→divide→flatten
+            val gi = InkSkew.suppressGlareCore(bgr)
+            println("glare applied=${gi.applied} frac=%.5f range=%.2f inkFrac=%.3f skip=${gi.skip}".format(gi.frac, gi.remapRange, gi.inkFrac))
+            val norm = Mat()
+            InkSkew.normalizeForSmoke(bgr, norm)
+            val gray = Mat()
+            Imgproc.cvtColor(norm, gray, Imgproc.COLOR_BGR2GRAY)
+            // 提白：85 分位拉到 252，倍率封顶 1.25（与 liftPaperWhiteGray 一致）
+            val small = Mat()
+            Imgproc.resize(gray, small, org.opencv.core.Size(160.0, 160.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            val hist = IntArray(256)
+            val buf = ByteArray(small.rows() * small.cols())
+            small.get(0, 0, buf)
+            for (bb in buf) hist[bb.toInt() and 0xFF]++
+            var p = 255.0; var acc = 0.0; val target = buf.size * 0.85
+            for (i in 0 until 256) { acc += hist[i]; if (acc >= target) { p = i.toDouble(); break } }
+            val gain = minOf(252.0 / maxOf(p, 1.0), 1.25)
+            if (gain > 1.0) Core.multiply(gray, Scalar(gain), gray)
+            small.release()
+            val bin = Mat()
+            InkSkew.binarizeBlackWhite(gray, bin, kw)
+            Imgcodecs.imwrite(args[2], bin)
+            val ink = bin.total() - Core.countNonZero(bin)
+            println("bwnormal -> ${args[2]}  p85=$p gain=%.3f kWeak=$kw ink=%.4f".format(gain, ink.toDouble() / bin.total()))
+            bgr.release(); norm.release(); gray.release(); bin.release()
+            return
+        }
+        // glare 前后二值 CC 诊断：用端侧同款 suppressGlareCore + binarizeBlackWhite，
+        // 输出处理前/后的黑连通域数、墨占比，判断 glare 是"恢复笔画"还是"糊字"。
+        if (args[0] == "--glarecc" && args.size >= 2) {
+            for (p in args.drop(1)) {
+                val orig = Imgcodecs.imread(p)
+                if (orig.empty()) { println("${File(p).name}: READ FAIL"); continue }
+                val after = orig.clone()
+                val gi = InkSkew.suppressGlareCore(after)
+                fun stats(bgr: Mat): String {
+                    val g = Mat(); Imgproc.cvtColor(bgr, g, Imgproc.COLOR_BGR2GRAY)
+                    val bin = Mat(); InkSkew.binarizeBlackWhite(g, bin, 0.22)
+                    val blackMask = Mat(); Core.compare(bin, Scalar(0.0), blackMask, Core.CMP_EQ)
+                    val ncc = Imgproc.connectedComponents(blackMask, Mat()) - 1
+                    val ink = (bin.total() - Core.countNonZero(blackMask)).toDouble() / bin.total()
+                    blackMask.release(); bin.release(); g.release()
+                    return "CC=$ncc ink=%.4f".format(ink)
+                }
+                val b0 = stats(orig); val b1 = stats(after)
+                println("${File(p).name}: glare=${gi.applied} frac=%.3f inkFrac=%.3f | before[$b0] after[$b1]".format(gi.frac, gi.inkFrac))
+                orig.release(); after.release()
+            }
+            return
+        }
+        // 批量输出 glare 前/后的二值图，供合成反光集 OCR CER 对拍（一次 JVM 跑完整目录）。
+        // 用法：--glarepair-dir <输入目录> <输出目录>
+        if (args[0] == "--glarepair-dir" && args.size >= 3) {
+            val inDir = File(args[1]); val outDir = File(args[2]); outDir.mkdirs()
+            fun saveBin(bgr: Mat, path: String) {
+                val g = Mat(); Imgproc.cvtColor(bgr, g, Imgproc.COLOR_BGR2GRAY)
+                val bin = Mat(); InkSkew.binarizeBlackWhite(g, bin, 0.22)
+                Imgcodecs.imwrite(path, bin)
+                g.release(); bin.release()
+            }
+            var n = 0
+            for (f in inDir.listFiles().orEmpty().filter { it.extension.lowercase() in setOf("jpg", "jpeg", "png") }) {
+                val orig = Imgcodecs.imread(f.absolutePath)
+                if (orig.empty()) continue
+                saveBin(orig, File(outDir, f.nameWithoutExtension + "_before.png").absolutePath)
+                val after = orig.clone()
+                val gi = InkSkew.suppressGlareCore(after)
+                saveBin(after, File(outDir, f.nameWithoutExtension + "_after.png").absolutePath)
+                println("${f.name} glare=${gi.applied} inkFrac=%.3f".format(gi.inkFrac))
+                orig.release(); after.release(); n++
+            }
+            println("processed $n images")
+            return
+        }
         if (args[0] == "--ori" && args.size >= 2) {
             for (p in args.drop(1)) {
                 val g = loadGray(p)
