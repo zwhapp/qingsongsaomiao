@@ -85,6 +85,7 @@ tools/benchmark/__pycache__/
 tools/**/__pycache__/
 tools/benchmark/real_pairs/device_run/*.xml
 tools/benchmark/real_pairs/_glare_gate_work/
+tools/benchmark/bw_dump/
 
 # --- 实验模型权重与中间产物（体积大、可由训练脚本再生、非交付物） ---
 tools/benchmark/**/ml_models/
