@@ -5,10 +5,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.os.SystemClock
+import android.util.Size
 import androidx.activity.compose.BackHandler
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -37,6 +43,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,11 +69,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.openscan.docscan.core.CaptureAdvisor
 import com.openscan.docscan.data.DocumentStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * 拍照界面（连拍模式）。
@@ -95,8 +104,15 @@ fun CameraScreen(
     var errorText by remember { mutableStateOf<String?>(null) }
     var showBackConfirm by remember { mutableStateOf(false) }
 
+    // 拍摄引导：实时提示「管线事后修不回来」的拍摄问题（反光/过暗/过曝/太远）
+    var hint by remember { mutableStateOf<CaptureAdvisor.Hint?>(null) }
+    var cameraControl by remember { mutableStateOf<CameraControl?>(null) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
     val store = remember { DocumentStore(context) }
     val executor = remember { ContextCompat.getMainExecutor(context) }
+    // 分析线程：单线程串行，避免多帧并发抢 CPU 影响快门的成像质量
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
     // 待处理队列变化时自动重组，角标实时更新
     val pendingCount = ScanSession.pendingCount
@@ -124,9 +140,19 @@ fun CameraScreen(
                     scaleType = PreviewView.ScaleType.FIT_CENTER
                     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 }
-                bindCamera(ctx, lifecycleOwner, previewView, executor) { capture ->
-                    imageCapture = capture
-                }
+                bindCamera(
+                    context = ctx,
+                    lifecycleOwner = lifecycleOwner,
+                    previewView = previewView,
+                    executor = executor,
+                    analysisExecutor = analysisExecutor,
+                    onCaptureReady = { imageCapture = it },
+                    onBound = { provider, camera ->
+                        cameraProvider = provider
+                        cameraControl = camera.cameraControl
+                    },
+                    onHint = { hint = it }
+                )
                 previewView
             }
         )
@@ -143,8 +169,12 @@ fun CameraScreen(
                     .aspectRatio(4f / 3f)
                     .padding(horizontal = 24.dp)
                     .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.5f),
+                        width = if (hint != null) 2.dp else 1.dp,
+                        color = if (hint != null) {
+                            GuideAmber.copy(alpha = 0.95f)
+                        } else {
+                            Color.White.copy(alpha = 0.5f)
+                        },
                         shape = RoundedCornerShape(12.dp)
                     )
             )
@@ -217,6 +247,35 @@ fun CameraScreen(
                 .padding(bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 实时拍摄引导：只在真出问题时出现，避免刷屏干扰取景
+            hint?.let { h ->
+                Surface(
+                    color = GuideAmber,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = hintText(h),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.Black,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
             errorText?.let { msg ->
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -237,7 +296,7 @@ fun CameraScreen(
                 text = if (pendingCount > 0) {
                     "已拍 $pendingCount 页，拍完后点「完成」统一识别"
                 } else {
-                    "将纸张完整放入框内，尽量保持平整"
+                    "纸张完整入框、尽量平整；垫深色背景可减少背面透字"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.85f),
@@ -287,17 +346,17 @@ fun CameraScreen(
         }
     }
 
-    // 手电筒联动
-    LaunchedEffect(torchOn) {
-        runCatching {
-            // CameraX 1.4 通过 CameraControl 控制闪光灯，此处用简单方式：重新绑定不可行，
-            // 由 ImageCapture 的 FLASH_MODE 承担主要职责，torch 作为提示保留。
-        }
+    // 手电筒联动：真正控制 CameraControl
+    LaunchedEffect(torchOn, cameraControl) {
+        runCatching { cameraControl?.enableTorch(torchOn) }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            // CameraX 生命周期由 lifecycleOwner 自动管理，无需手动解绑
+            // 退出取景必须解绑：bindToLifecycle 绑的是 Activity 生命周期，
+            // 不解绑会在离开界面后继续开着相机和分析线程掉电。
+            runCatching { cameraProvider?.unbindAll() }
+            analysisExecutor.shutdown()
         }
     }
 
@@ -381,12 +440,16 @@ private fun ShutterButton(
 // ---------------- CameraX 绑定与拍摄 ----------------
 
 @SuppressLint("UnsafeOptInUsageError")
+@Suppress("DEPRECATION")
 private fun bindCamera(
     context: Context,
     lifecycleOwner: androidx.lifecycle.LifecycleOwner,
     previewView: PreviewView,
     executor: Executor,
-    onReady: (ImageCapture) -> Unit
+    analysisExecutor: Executor,
+    onCaptureReady: (ImageCapture) -> Unit,
+    onBound: (ProcessCameraProvider, Camera) -> Unit,
+    onHint: (CaptureAdvisor.Hint?) -> Unit
 ) {
     val future = ProcessCameraProvider.getInstance(context)
     future.addListener({
@@ -405,17 +468,87 @@ private fun bindCamera(
             .setJpegQuality(95)
             .build()
 
-        runCatching {
-            provider.unbindAll()
+        // 引导分析流：只要最新帧，640×480 够算亮度/高光/纸面占比
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setTargetResolution(Size(640, 480))
+            .build()
+
+        // 分析线程私有状态：单线程串行访问，无需同步
+        var lastMs = 0L
+        var candidate: CaptureAdvisor.Hint? = null
+        var streak = 0
+
+        analysis.setAnalyzer(analysisExecutor) { proxy ->
+            try {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastMs >= ANALYZE_INTERVAL_MS) {
+                    lastMs = now
+                    val plane = proxy.planes[0]
+                    val buf = plane.buffer
+                    val data = ByteArray(buf.remaining())
+                    buf.get(data)
+                    val snap = CaptureAdvisor.analyze(
+                        data, proxy.width, proxy.height, plane.rowStride
+                    )
+                    // 去抖：同一提示连续 2 帧才生效，避免高光边缘一闪一闪
+                    if (snap.hint == candidate) {
+                        streak++
+                    } else {
+                        candidate = snap.hint
+                        streak = 1
+                    }
+                    if (streak >= 2) {
+                        val stable = candidate
+                        executor.execute { onHint(stable) }
+                    }
+                }
+            } catch (_: Throwable) {
+                // 引导失败绝不能影响拍摄本身
+            } finally {
+                proxy.close()
+            }
+        }
+
+        provider.unbindAll()
+        // 优先三路并发（预览 + 拍照 + 引导分析）；个别老机型不支持时退回两路，
+        // 放弃引导也要保证能拍——拍摄是主功能，引导只是增益。
+        val camera = runCatching {
             provider.bindToLifecycle(
                 lifecycleOwner,
                 CameraSelector.DEFAULT_BACK_CAMERA,
                 preview,
-                capture
+                capture,
+                analysis
             )
-            onReady(capture)
+        }.getOrElse {
+            runCatching {
+                provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    capture
+                )
+            }.getOrNull()
+        }
+        if (camera != null) {
+            onCaptureReady(capture)
+            onBound(provider, camera)
         }
     }, executor)
+}
+
+/** 引导分析节流间隔：约 4.5 帧/秒，够跟手又不抢快门的算力 */
+private const val ANALYZE_INTERVAL_MS = 220L
+
+/** 引导高亮色：取景框描边与提示条统一用这个琥珀色，在任意画面下都醒目 */
+private val GuideAmber = Color(0xFFFFC233)
+
+private fun hintText(hint: CaptureAdvisor.Hint): String = when (hint) {
+    CaptureAdvisor.Hint.GLARE -> "有反光：换个角度，或用手挡一下光源"
+    CaptureAdvisor.Hint.TOO_DARK -> "画面偏暗：开灯或打开补光"
+    CaptureAdvisor.Hint.OVEREXPOSED -> "画面过曝：避开强光直射"
+    CaptureAdvisor.Hint.TOO_FAR -> "纸张太小：靠近一点再拍"
 }
 
 private fun takePhoto(

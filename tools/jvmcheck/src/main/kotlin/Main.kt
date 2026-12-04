@@ -96,6 +96,166 @@ fun main(args: Array<String>) {
             bgr.release(); norm.release(); gray.release(); bin.release()
             return
         }
+        // 灰度分支诊断：normalize → flatten → gray → 提白 → CLAHE。
+        // 复刻 ScanEnhancer.enhance(GRAYSCALE)，输入为 preenh 彩色图。
+        // 与 --bwnormal 唯一差别：末步是 CLAHE(2.0,8x8) 而非 Sauvola 二值化。
+        // 用法：--graynormal <preenh.png> <out.png> [noglare]
+        if (args[0] == "--graynormal" && args.size >= 3) {
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val noGlare = args.size >= 4 && args[3] == "1"
+            if (noGlare) {
+                println("glare SKIPPED by flag (clean A/B)")
+            } else {
+                val gi = InkSkew.suppressGlareCore(bgr)
+                println("glare applied=${gi.applied} frac=%.5f".format(gi.frac))
+            }
+            val norm = Mat()
+            InkSkew.normalizeForSmoke(bgr, norm)
+            val gray = Mat()
+            Imgproc.cvtColor(norm, gray, Imgproc.COLOR_BGR2GRAY)
+            val small = Mat()
+            Imgproc.resize(gray, small, org.opencv.core.Size(160.0, 160.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            val hist = IntArray(256)
+            val buf = ByteArray(small.rows() * small.cols())
+            small.get(0, 0, buf)
+            for (bb in buf) hist[bb.toInt() and 0xFF]++
+            var p = 255.0; var acc = 0.0; val target = buf.size * 0.85
+            for (i in 0 until 256) { acc += hist[i]; if (acc >= target) { p = i.toDouble(); break } }
+            val lift = minOf(252.0 / maxOf(p, 1.0), 1.25)
+            if (lift > 1.0) Core.multiply(gray, Scalar(lift), gray)
+            small.release()
+            val cl = Mat()
+            val clahe = Imgproc.createCLAHE(2.0, org.opencv.core.Size(8.0, 8.0))
+            clahe.apply(gray, cl)
+            Imgcodecs.imwrite(args[2], cl)
+            println("graynormal -> ${args[2]}  p85=$p lift=%.3f".format(lift))
+            bgr.release(); norm.release(); gray.release(); cl.release(); clahe.collectGarbage()
+            return
+        }
+        // 前置链消融诊断：复刻 estimateBackgroundAt + flattenResidual，参数化拆解。
+        // 固定末步 = 提白(p85->252 cap1.25) + Sauvola(kWeak)，与端侧 BW 非清晰页一致。
+        // 用法：--prechain <in> <out> <doDivide:0/1> <doFlat:0/1> <maxGain> <kWeak>
+        if (args[0] == "--prechain" && args.size >= 7) {
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val doDivide = args[3] == "1"
+            val doFlat = args[4] == "1"
+            val maxGain = args[5].toDouble()
+            val kw = args[6].toDouble()
+
+            fun estBg(src: Mat, edge: Int, kDiv: Int, kMax: Int, sigmaDiv: Double): Mat {
+                val out = Mat()
+                val longest = maxOf(src.cols(), src.rows())
+                val small = Mat()
+                val scaled = longest > edge
+                if (scaled) {
+                    val f = edge.toDouble() / longest
+                    Imgproc.resize(src, small, org.opencv.core.Size(), f, f, Imgproc.INTER_AREA)
+                } else src.copyTo(small)
+                val sl = maxOf(small.cols(), small.rows())
+                var k = (sl / kDiv).coerceIn(31, kMax)
+                if (k % 2 == 0) k += 1
+                val kernel = Imgproc.getStructuringElement(
+                    Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(k.toDouble(), k.toDouble())
+                )
+                val sigma = maxOf(k / sigmaDiv, 3.0)
+                if (small.channels() == 3) {
+                    val ch = ArrayList<Mat>(3); Core.split(small, ch)
+                    for (c in ch) {
+                        Imgproc.morphologyEx(c, c, Imgproc.MORPH_CLOSE, kernel)
+                        Imgproc.GaussianBlur(c, c, org.opencv.core.Size(0.0, 0.0), sigma)
+                    }
+                    Core.merge(ch, small); ch.forEach { it.release() }
+                } else {
+                    Imgproc.morphologyEx(small, small, Imgproc.MORPH_CLOSE, kernel)
+                    Imgproc.GaussianBlur(small, small, org.opencv.core.Size(0.0, 0.0), sigma)
+                }
+                kernel.release()
+                if (scaled) {
+                    Imgproc.resize(small, out, org.opencv.core.Size(src.cols().toDouble(), src.rows().toDouble()),
+                        0.0, 0.0, Imgproc.INTER_LINEAR)
+                } else small.copyTo(out)
+                small.release()
+                Core.max(out, org.opencv.core.Scalar(1.0, 1.0, 1.0), out)
+                return out
+            }
+            fun pct(gray8: Mat, p: Double): Double {
+                val n = gray8.rows() * gray8.cols()
+                val buf = ByteArray(n); gray8.get(0, 0, buf)
+                val hist = IntArray(256); for (b in buf) hist[b.toInt() and 0xFF]++
+                val target = n * (p / 100.0); var acc = 0.0
+                for (i in 0 until 256) { acc += hist[i]; if (acc >= target) return i.toDouble() }
+                return 255.0
+            }
+
+            val norm = Mat(); bgr.copyTo(norm)
+            if (doDivide) {
+                val bg = estBg(norm, 1000, 12, 151, 6.0)
+                Core.divide(norm, bg, norm, 255.0); bg.release()
+            }
+            if (doFlat) {
+                val f32 = Mat(); norm.convertTo(f32, org.opencv.core.CvType.CV_32F)
+                val field = estBg(f32, 600, 8, 151, 8.0)
+                val fg = Mat(); val fg8 = Mat(); val sm = Mat()
+                Imgproc.cvtColor(field, fg, Imgproc.COLOR_BGR2GRAY)
+                fg.convertTo(fg8, org.opencv.core.CvType.CV_8U)
+                Imgproc.resize(fg8, sm, org.opencv.core.Size(160.0, 160.0), 0.0, 0.0, Imgproc.INTER_AREA)
+                val p = pct(sm, 85.0)
+                if (p > 1.0) {
+                    val gain = Mat(); val outM = Mat()
+                    Core.divide(p, field, gain)
+                    Core.max(gain, org.opencv.core.Scalar(1.0, 1.0, 1.0), gain)
+                    Core.min(gain, org.opencv.core.Scalar(maxGain, maxGain, maxGain), gain)
+                    Core.multiply(f32, gain, outM)
+                    outM.convertTo(norm, org.opencv.core.CvType.CV_8U)
+                    gain.release(); outM.release()
+                }
+                fg.release(); fg8.release(); sm.release(); f32.release(); field.release()
+            }
+            val gray = Mat(); Imgproc.cvtColor(norm, gray, Imgproc.COLOR_BGR2GRAY)
+            val sm2 = Mat(); Imgproc.resize(gray, sm2, org.opencv.core.Size(160.0, 160.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            val p85 = pct(sm2, 85.0)
+            val lift = minOf(252.0 / maxOf(p85, 1.0), 1.25)
+            if (lift > 1.0) Core.multiply(gray, org.opencv.core.Scalar(lift), gray)
+            val bin = Mat(); InkSkew.binarizeBlackWhite(gray, bin, kw)
+            Imgcodecs.imwrite(args[2], bin)
+            val ink = bin.total() - Core.countNonZero(bin)
+            println("prechain -> ${args[2]}  div=$doDivide flat=$doFlat gain=%.2f kw=%.2f p85=%.1f lift=%.3f ink=%.4f"
+                .format(maxGain, kw, p85, lift, ink.toDouble() / bin.total()))
+            bgr.release(); norm.release(); gray.release(); sm2.release(); bin.release()
+            return
+        }
+        // sharp 快速通道诊断：复刻 ScanEnhancer.isSharpCleanPage + BLACK_WHITE 快速分支。
+        // 判据：缩略图(200x200)灰度 std>=26 且 mean>=180 → 直接对原始 bgr Sauvola(kWeak=0.08)，
+        // 完全跳过 normalize(背景除法)+flatten(二级平坦化)+提白。
+        // 用法：--sharpbw <preenh.png> <out.png> [forceStd] [forceMean]
+        //   forceStd/forceMean 用于绕开判据强制走快速通道，量化「跳过前置链」的上限收益。
+        if (args[0] == "--sharpbw" && args.size >= 3) {
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val small = Mat(); val g = Mat()
+            Imgproc.resize(bgr, small, org.opencv.core.Size(200.0, 200.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            Imgproc.cvtColor(small, g, Imgproc.COLOR_BGR2GRAY)
+            val mv = org.opencv.core.MatOfDouble(); val sv = org.opencv.core.MatOfDouble()
+            Core.meanStdDev(g, mv, sv)
+            val mean = mv.toArray()[0]; val std = sv.toArray()[0]
+            val forceStd = if (args.size >= 4) args[3].toDouble() else Double.NaN
+            val forceMean = if (args.size >= 5) args[4].toDouble() else Double.NaN
+            val stdUse = if (forceStd.isNaN()) std else forceStd
+            val meanUse = if (forceMean.isNaN()) mean else forceMean
+            val sharp = stdUse >= 26.0 && meanUse >= 180.0
+            println("sharpbw: mean=%.1f std=%.1f -> sharp=$sharp (use mean=%.1f std=%.1f)".format(mean, std, meanUse, stdUse))
+            val gray = Mat()
+            Imgproc.cvtColor(bgr, gray, Imgproc.COLOR_BGR2GRAY)
+            val bin = Mat()
+            InkSkew.binarizeBlackWhite(gray, bin, 0.08)
+            Imgcodecs.imwrite(args[2], bin)
+            val ink = bin.total() - Core.countNonZero(bin)
+            println("sharpbw -> ${args[2]}  ink=%.4f".format(ink.toDouble() / bin.total()))
+            bgr.release(); small.release(); g.release(); mv.release(); sv.release(); gray.release(); bin.release()
+            return
+        }
         // glare 前后二值 CC 诊断：用端侧同款 suppressGlareCore + binarizeBlackWhite，
         // 输出处理前/后的黑连通域数、墨占比，判断 glare 是"恢复笔画"还是"糊字"。
         if (args[0] == "--glarecc" && args.size >= 2) {
