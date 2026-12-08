@@ -12,11 +12,28 @@ import unicodedata
 _OCR = None
 
 
+# 2026-12-08 量尺校准（ocr_scale_calib.py）：rapidocr 默认 det_box_thresh=0.5
+# 在密集正文页严重漏检——pair10 二值图只检出 10/30+ 行、CER 虚高到 0.71；
+# 放宽到 0.2 + unclip=1.4 + 关膨胀后检出 23 行、CER=0.22。12 样本全量验证：
+#   p10 0.66→0.26 / p13 0.63→0.05 / p19 0.07→0.017 / 正常页 p12 不恶化。
+# loose20max（缩长边到 1600）在 p18 引入误检 0.01→0.08，故不选。
+# 所有 benchmark 共用此口径；A/B 必须同版本量尺，禁止与旧 CER 横比。
+_DET_PARAMS = dict(det_box_thresh=0.20, det_thresh=0.20,
+                   det_unclip_ratio=1.4, det_use_dilation=False)
+
+
 def get_ocr():
     global _OCR
     if _OCR is None:
+        import os
+        import rapidocr_onnxruntime as _r
         from rapidocr_onnxruntime import RapidOCR
-        _OCR = RapidOCR()
+        # UpdateParameters 要求 det_* 任一出现时必须给 det_model_path
+        model = os.path.join(os.path.dirname(_r.__file__),
+                             "models", "ch_PP-OCRv3_det_infer.onnx")
+        kw = dict(_DET_PARAMS)
+        kw["det_model_path"] = model
+        _OCR = RapidOCR(**kw)
     return _OCR
 
 
