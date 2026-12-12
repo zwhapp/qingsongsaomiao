@@ -1,0 +1,36 @@
+{
+  "serial": "emulator-5554",
+  "pk": "com.openscan.docscan",
+  "mode": "灰度",
+  "resolution": "ULTRA/4000",
+  "pages": [
+    {
+      "page": 1,
+      "pair": "pair10",
+      "file": "page_001.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_001 (2).jpg",
+      "sha256": "dad122bbc996d6a177b342a03c8464b64930e52c267ab98757f9eb4f79c0b60a"
+    },
+    {
+      "page": 2,
+      "pair": "pair11",
+      "file": "page_002.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_002 (2).jpg",
+      "sha256": "cac2108de0f5944cf65cedef9e06ee1685cb21c6d14cb0f1944070075461fc49"
+    },
+    {
+      "page": 3,
+      "pair": "pair12",
+      "file": "page_003.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_003 (2).jpg",
+      "sha256": "6979d58844993209cb23f26e539558792ab2bcfb809653011f060b26a8eac9ba"
+    },
+    {
+      "page": 4,
+      "pair": "pair13",
+      "file": "page_004.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_004 (2).jpg",
+      "sha256": "927cf56699c035a9a2555bd325c2caae6b24d070db3385b137880ac0c8d27921"
+    }
+  ]
+}
