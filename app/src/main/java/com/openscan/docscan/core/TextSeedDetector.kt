@@ -243,9 +243,21 @@ class TextSeedDetector {
                     val p = approx.toArray()
                     firstN = p.size
                     if (p.size == 4) {
-                        quad = DocumentGeometry.orderCorners(p)
-                        usedEps = eps
-                        break
+                        val q = DocumentGeometry.orderCorners(p)
+                        // ★ v1.5.53 病态四边形拦截：弧形纸边（弯页/书册）逼近成 4 点时，
+                        //   approxPolyDP 会把弧线中间点当成角点，orderCorners 的 x+y 对角
+                        //   法则随之错序（把左下当右下、中上点当左下），warp 后整页拉成
+                        //   放射状扇形、OCR 全废（真机 pair22：扇形 0 字，WPS 同页 352 字）。
+                        //   判据 min(两条对角线)/max(四条边)：正常四边形对角线必 ≥ 边长，
+                        //   12 页实测 ≥0.93；错序时对角线退化成短连线 ≈0.28。阈值 0.6
+                        //   留足安全间隔。命中即放弃该 eps，继续放宽；全部命中则走 minAreaRect。
+                        if (q != null && isQuadWellFormed(q)) {
+                            quad = q
+                            usedEps = eps
+                            break
+                        } else if (q != null) {
+                            diag("病态四边形 eps=$eps 已拦截 diagRat=${"%.3f".format(quadDiagRatio(q))}")
+                        }
                     }
                 }
                 if (quad == null && firstN in 5..12) {
@@ -493,6 +505,25 @@ class TextSeedDetector {
             "[%.0f,%.0f][%.0f,%.0f][%.0f,%.0f][%.0f,%.0f]".format(
                 q.tl.x, q.tl.y, q.tr.x, q.tr.y, q.br.x, q.br.y, q.bl.x, q.bl.y
             )
+
+        private fun qdist(a: org.opencv.core.Point, b: org.opencv.core.Point): Double =
+            kotlin.math.hypot(a.x - b.x, a.y - b.y)
+
+        /** 病态四边形指标：min(两条对角线) / max(四条边)。正常四边形 ≥0.93，错序 ≈0.28。 */
+        private fun quadDiagRatio(q: DocumentGeometry.Quad): Double {
+            val e = maxOf(
+                qdist(q.tl, q.tr), qdist(q.tr, q.br),
+                qdist(q.br, q.bl), qdist(q.bl, q.tl)
+            )
+            if (e < 1.0) return 0.0
+            return minOf(qdist(q.tl, q.br), qdist(q.tr, q.bl)) / e
+        }
+
+        private fun isQuadWellFormed(q: DocumentGeometry.Quad): Boolean =
+            quadDiagRatio(q) >= QUAD_MIN_DIAG_RATIO
+
+        /** 病态四边形对角线/边长比下限，12 页实测正常页 ≥0.93，错序页 0.28。 */
+        private const val QUAD_MIN_DIAG_RATIO = 0.6
 
         private const val WORK_MAX_EDGE = 1200
         /** 笔画提取阈值：blackhat 响应低于此值的视为背景。 */

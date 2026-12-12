@@ -1,0 +1,26 @@
+{
+  "version": "v1.5.53-88",
+  "bug": "pair22 bent book: orderCorners misorder -> radial fan output, OCR 0 chars",
+  "fix": "quadDiagRatio<0.6 guard -> fall back to minAreaRect",
+  "result": {
+    "before_ocr_chars": 0,
+    "after_ocr_chars": 279,
+    "wps_ocr_chars": 352,
+    "before_shape": [
+      1603,
+      1600
+    ],
+    "after_shape": [
+      4221,
+      2872
+    ],
+    "wps_shape": [
+      2827,
+      1600
+    ],
+    "visual": "扇形消失,页面正常矩形,文字大致水平;左侧留桌面/书脊(minAreaRect兜底局限)"
+  },
+  "guard_eval": "quad_guard_eval.py: bug diagRat=0.275, 12 normal pages all >=0.932",
+  "source_apk": "E:/WORKBUDDY/QINGSONGSCAN/QingSongScan-v1.5.53-88-release.apk",
+  "device": "SM_S9180"
+}
