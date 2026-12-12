@@ -8,29 +8,29 @@
       "page": 1,
       "pair": "pair10",
       "file": "page_001.jpg",
-      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_001.jpg",
-      "sha256": "7df174ace1479c1715525239300e73e30ae7970925271b88ffde49adaf1d311e"
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_001 (2).jpg",
+      "sha256": "05784baa4625cd533bdd13da133393ea0e2ea3a9f148d275766fe29bfb7c27da"
     },
     {
       "page": 2,
       "pair": "pair11",
       "file": "page_002.jpg",
-      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_002.jpg",
-      "sha256": "dc0c6d049b6827a0f03674e775808a6ba88fb926b901d80987f33c00601ea5b5"
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_002 (2).jpg",
+      "sha256": "f25f2369267123d00b1e5938422ae03c204fbb764247099bdd60cc5dd4b30594"
     },
     {
       "page": 3,
       "pair": "pair12",
       "file": "page_003.jpg",
-      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_003.jpg",
-      "sha256": "527bf53b259b84cec2b50ef0e6c35e12ba1a30e85f1c1cf3031f423ef9c9372e"
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_003 (2).jpg",
+      "sha256": "e0eb32283dfb49738b59df922d6f0a05d4a351c5197b475267da4020826a0179"
     },
     {
       "page": 4,
       "pair": "pair13",
       "file": "page_004.jpg",
-      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_004.jpg",
-      "sha256": "7918ee9b43e104a88be09c3ac4fb3e48c97a9d26247b2f58e20c88f76205d153"
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_004 (2).jpg",
+      "sha256": "ad4f82fa906eceb7386f2743f82d84564e76c4b874da2262da078555413c6b7e"
     }
   ]
 }
