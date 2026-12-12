@@ -211,6 +211,43 @@ object SelfCheck {
             items += Item("文本种子检测", false, "失败：${e.describe()}")
         }
 
+        // --- 8. 弯页曲面展平模型（PaperDewarper，U2Netp）---
+        // 只验"模型进包、能加载、能推理、门控不误放"——合成图是平直页，
+        // 正确行为就是判为**非弯页**（返回 null）。这里若返回非 null，
+        // 说明门控失效，真机上会把正常页拉坏，比不生效严重得多。
+        //
+        // 合规性：该模型是 Apache-2.0（U^2-Net 官方轻量版），可随合规版分发，
+        // 与第 6 项那个 GPL-3.0 的 doc_segmentation.tflite 是两回事 ——
+        // 所以这里**期望它存在**，两个构建变体一致。
+        runCatching {
+            val dw = PaperDewarper(context)
+            try {
+                val test = makeTestDocument(640, 480)
+                val out = try {
+                    dw.dewarpIfBent(test, 4000)
+                } finally {
+                    test.recycle()
+                }
+                val (ok, msg) = when {
+                    dw.modelMissing ->
+                        false to "失败：assets 缺 ${PaperDewarper.MODEL_ASSET}（打包失误）"
+                    dw.lastError != null ->
+                        false to "失败：模型加载/推理异常 —— ${dw.lastError}"
+                    out != null ->
+                        false to "异常：平直合成图被判为弯页（${out.width}×${out.height}），" +
+                            "门控失效会把正常页拉坏"
+                    else ->
+                        true to "正常：模型已加载，平直合成图正确判为非弯页"
+                }
+                out?.recycle()
+                items += Item("弯页展平模型", ok, msg)
+            } finally {
+                dw.release()
+            }
+        }.onFailure { e ->
+            items += Item("弯页展平模型", false, "失败：${e.describe()}")
+        }
+
         buildReport(items, context)
     }
 

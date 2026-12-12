@@ -18,6 +18,41 @@ fun main(args: Array<String>) {
     OpenCV.loadLocally()
 
     if (args.isNotEmpty()) {
+        // 弯页 Coons 展平：跑 app 端 DewarpGeometry 的真实代码（sync_dewarp.py 同步）。
+        // 用法: run --args="--coons orig.jpg mask.png out.png [maxEdge]"
+        // mask.png 为 U2Netp 分割结果（白=纸面），由离线脚本导出。
+        if (args[0] == "--coons" && args.size >= 4) {
+            val maxEdge = if (args.size >= 5) args[4].toInt() else 4000
+            val bgr = Imgcodecs.imread(args[1])
+            require(!bgr.empty()) { "cannot read ${args[1]}" }
+            val maskG = Imgcodecs.imread(args[2], Imgcodecs.IMREAD_GRAYSCALE)
+            require(!maskG.empty()) { "cannot read ${args[2]}" }
+            require(maskG.cols() == bgr.cols() && maskG.rows() == bgr.rows()) {
+                "mask ${maskG.cols()}x${maskG.rows()} != image ${bgr.cols()}x${bgr.rows()}"
+            }
+            val mask = Mat()
+            Imgproc.threshold(maskG, mask, 127.0, 255.0, Imgproc.THRESH_BINARY)
+            val rgba = Mat()
+            Imgproc.cvtColor(bgr, rgba, Imgproc.COLOR_BGR2RGBA)
+
+            val t0 = System.nanoTime()
+            val plan = DewarpGeometry.plan(mask, maxEdge)
+            if (plan == null) {
+                println("PLAN = null（非弯页 / 形不成四边形，管線会回退旧路径）")
+                return
+            }
+            println("PLAN = " + plan.describe)
+            val outMat = DewarpGeometry.remap(rgba, mask, plan)
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            println("remap ${outMat.cols()}x${outMat.rows()} 用时 ${ms}ms")
+
+            val outBgr = Mat()
+            Imgproc.cvtColor(outMat, outBgr, Imgproc.COLOR_RGBA2BGR)
+            Imgcodecs.imwrite(args[3], outBgr)
+            println("coons -> ${args[3]}")
+            outBgr.release(); outMat.release(); rgba.release(); mask.release(); maskG.release()
+            return
+        }
         // 裁边隔离实验：对已几何矫正的图跑端侧同款 trimDarkEdges + deGutter，
         // 不跑 dewarp / 增强。输入彩色图，输出 PNG（保通道，便于后续 OCR）。
         if (args[0] == "--trimdark" && args.size >= 3) {

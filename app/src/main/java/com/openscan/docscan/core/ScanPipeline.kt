@@ -45,6 +45,11 @@ class ScanPipeline(private val context: Context) {
     private fun textSeed(): TextSeedDetector =
         textSeed ?: TextSeedDetector().also { textSeed = it }
 
+    /** 弯页曲面展平器（U2Netp + Coons，模型 4.36MB 随包）；首次用到才加载。 */
+    private var paperDewarper: PaperDewarper? = null
+    private fun paperDewarper(): PaperDewarper =
+        paperDewarper ?: PaperDewarper(context).also { paperDewarper = it }
+
     /**
      * 离线 OCR 引擎，仅用于 90° 方向消歧。惰性创建（ML Kit 客户端初始化
      * 有成本，而只有页面被判横躺时才需要），release() 时统一释放。
@@ -128,6 +133,38 @@ class ScanPipeline(private val context: Context) {
         var current = source
         var quad = options.quad
         val warnings = mutableListOf<String>()
+        /** ML 曲面展平是否已接管几何：接管后跳过透视校正与行基线展平。 */
+        var mlDewarped = false
+
+        // 0.5) 弯页曲面展平（前置，先于四边形检测）
+        //
+        // 顺序上必须放在最前面：弯页上传统四角检测给出的右缘常常内斜到正文里
+        // （真机三组实测切掉 200+px），一旦先 warp 就永久丢字，后面再好的展平
+        // 也救不回来。这里直接对**原图**做纸面分割 + Coons 展平，成功即接管
+        // 几何，把 quad 置空跳过透视校正。
+        //
+        // 门控在 PaperDewarper 内部：平页返回 null（前景占比/底缘曲率双重判据，
+        // 9 样本 3/3 弯页触发、0/6 平页误触），管线原样走旧路径。
+        if (options.dewarp && options.enhance != ScanEnhancer.Mode.ORIGINAL) {
+            onStage(Stage.WARP, 0.02f)
+            val ml = runCatching {
+                paperDewarper().dewarpIfBent(
+                    source,
+                    maxOf(DocumentGeometry.DEFAULT_MAX_EDGE, options.targetLongEdge)
+                )
+            }.getOrElse { e ->
+                Log.w(TAG, "弯页展平异常，回退常规几何", e)
+                null
+            }
+            if (ml != null) {
+                current = ml
+                quad = null
+                mlDewarped = true
+                Log.i(TAG, "ML 曲面展平接管几何：${ml.width}×${ml.height}")
+                if (debugDumpDir != null) dumpBitmap(ml, "mldewarp")
+            }
+        }
+        onStage(Stage.WARP, 0.04f)
 
         // 0) 裁剪兜底：上游没给有效四边形（未检测完就点了下一步 / 检测失败 /
         //    还停在"全图默认框"）时，在这里自动重跑一次三级检测。
@@ -136,7 +173,10 @@ class ScanPipeline(private val context: Context) {
         //    全图框进了增强页，输出整页歪 15°。
         // 入口判据保持"只挡全图框"：用户手动拖的框（哪怕只想扫半页）必须尊重，
         // 不能被内容安全门覆盖。内容安全门只作用于自动检测 recovered 的结果。
-        if (quad == null || isNearlyFullFrame(quad, source.width, source.height)) {
+        // ★ ML 曲面展平接管时**必须跳过**：展平已把纸面拉成正矩形，这里再检测
+        //   一遍会把 quad 填回去，步骤 1) 就对着已展平的图又套一次透视 ——
+        //   等于把刚修好的几何重新拉歪。
+        if (!mlDewarped && (quad == null || isNearlyFullFrame(quad, source.width, source.height))) {
             val recovered = runCatching { detectQuadCached(source) }.getOrNull()
             if (recovered != null && isQuadUsable(recovered, source.width, source.height)) {
                 quad = recovered
@@ -261,7 +301,7 @@ class ScanPipeline(private val context: Context) {
         //      条带取中值当行基线，残差拟合 dy=a+b·r 的位移场。相比旧的"OCR 字数
         //      选档"，它不会为了多认一两个字把平直页拉弯（真机教训：p36 曲率
         //      0.55% → 3.4%），也不再占用 OCR 的时延。
-        if (options.dewarp && options.enhance != ScanEnhancer.Mode.ORIGINAL) {
+        if (options.dewarp && !mlDewarped && options.enhance != ScanEnhancer.Mode.ORIGINAL) {
             onStage(Stage.WARP, 0.37f)
             val dw = runCatching { dewarpByLines(current) }.getOrElse { e ->
                 Log.w(TAG, "曲面展平失败，保留原图", e)
