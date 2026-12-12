@@ -1,0 +1,36 @@
+{
+  "serial": "adb-R5CW82RW6NY-F0ffG7._adb-tls-connect._tcp",
+  "pk": "com.openscan.docscan",
+  "mode": "去阴影",
+  "resolution": "ULTRA/4000",
+  "pages": [
+    {
+      "page": 1,
+      "pair": "pair10",
+      "file": "page_001.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_001 (4).jpg",
+      "sha256": "7b6b6599baafd7702f2318ae27ad1a3d73e24912899a6380944e4c122d422b2a"
+    },
+    {
+      "page": 2,
+      "pair": "pair11",
+      "file": "page_002.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_002 (2).jpg",
+      "sha256": "061fe6c48ccbb35fc08a592dfcc1e2a30b03633254750b55330ee98fa80b3279"
+    },
+    {
+      "page": 3,
+      "pair": "pair12",
+      "file": "page_003.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_003 (2).jpg",
+      "sha256": "905bf27d75038e17c635491fbb03224a4726f2fd791166b6bf1f47a2d0c272e0"
+    },
+    {
+      "page": 4,
+      "pair": "pair13",
+      "file": "page_004.jpg",
+      "device_path": "/storage/emulated/0/Pictures/轻松扫描/page_004 (2).jpg",
+      "sha256": "d59acc5a2168b253084ba592accff115e83b78df6f470b9905e2e43a49921c82"
+    }
+  ]
+}

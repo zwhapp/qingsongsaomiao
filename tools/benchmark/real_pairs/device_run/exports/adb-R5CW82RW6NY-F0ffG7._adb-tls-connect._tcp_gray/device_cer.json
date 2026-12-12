@@ -1,0 +1,42 @@
+{
+  "rows": [
+    {
+      "id": "pair10",
+      "scene": "bent",
+      "gt_chars": 470,
+      "orig_cer": 0.662,
+      "wps_cer": 0.004,
+      "app_ocr_chars": 375,
+      "app_cer": 0.281
+    },
+    {
+      "id": "pair11",
+      "scene": "table",
+      "gt_chars": 924,
+      "orig_cer": 0.395,
+      "wps_cer": 0.326,
+      "app_ocr_chars": 938,
+      "app_cer": 0.363
+    },
+    {
+      "id": "pair12",
+      "scene": "text",
+      "gt_chars": 548,
+      "orig_cer": 0.044,
+      "wps_cer": 0.044,
+      "app_ocr_chars": 524,
+      "app_cer": 0.088
+    },
+    {
+      "id": "pair13",
+      "scene": "glare",
+      "gt_chars": 542,
+      "orig_cer": 0.625,
+      "wps_cer": 0.037,
+      "app_ocr_chars": 565,
+      "app_cer": 0.142
+    }
+  ],
+  "note": "rapidocr 口径同 cer_baseline；app 输出=真机黑白/超清4000 JPEG；WPS侧CER有循环论证嫌疑，orig侧为独立参照",
+  "source_manifest": "C:\\Users\\zwhco\\WorkBuddy\\2026-10-14-11-24-59\\DocScanPro\\tools\\benchmark\\real_pairs\\device_run\\exports\\adb-R5CW82RW6NY-F0ffG7._adb-tls-connect._tcp_gray\\manifest.json"
+}
