@@ -175,7 +175,10 @@ def detect_full(path, verbose=True):
 
     seed = dominant_text_rect(block_rows, ia)
     raw = expand_quad(quad, seed, 0.02) if seed else quad
-    expanded = clamp_quad(raw, w, h)
+    # 与 Kotlin 同步：垃圾 seed 占满图高 + quad 左上角贴顶 + expand 顶边越界 → 回退 raw
+    bad = bool(seed and seed[1] <= h*0.01 and seed[3] >= h*0.98
+               and quad[0][1] <= h*0.01 and raw[0][1] < -h*0.01)
+    expanded = quad if bad else clamp_quad(raw, w, h)
     expanded = quad if quad_area(expanded) > ia*0.985 else expanded
 
     paper_right = region_row[0] + region_row[2]
@@ -195,6 +198,7 @@ def detect_full(path, verbose=True):
                rejected=rejected, fallback=fallback, seed=seed,
                quad_raw=quad.tolist(), expand_raw=raw.tolist(),
                expand_clamped=expanded.tolist(), full_quad_orig=full_quad_orig.tolist(),
+               bad_seed_expand=bad,
                diag=round(diag_ratio(quad), 3), paper_right=paper_right,
                seed_right=seed_right, right_collapsed=right_collapsed)
     if verbose:

@@ -283,10 +283,25 @@ class TextSeedDetector {
                     // ★ 必须夹回画面内：外扩后越界会让 isNearlyFullFrame() 判定成
                     //   "全图框"，整条矫正被丢弃（真机/模拟器实测：输出退化成原图）。
                     val raw = expandQuad(quad, seed, 0.02)
-                    val expanded = clampQuad(raw, w, h)
+                    // ★ 垃圾 seed 拦截（真机 BENT02 弯页）：密排正文被密度场粘成
+                    //   一个从顶到底的巨块，dominantTextRect 的 seed 占满整图高，
+                    //   把已贴画幅顶的斜顶边往外推越界（tr y=84→-4），clamp 削平
+                    //   后 warp 用 BORDER_REPLICATE 把画幅顶端的书封/桌面拉成右上
+                    //   黑三角。三条件同时成立才回退 raw quad（12 页正常样本 0 命中）：
+                    //     ① seed 贴上边界且占满图高（垃圾巨块）
+                    //     ② quad 左上角已贴画幅顶（无空间再上推）
+                    //     ③ expand 把顶边推出画幅（上越界 >1% 图高）
+                    //   raw quad 不切字（BENT02 OCR 346 vs clamp 351，仅差 5 字），
+                    //   右上黑占比 0.263→0.006。
+                    val badSeedExpand = seed.y <= h * 0.01 &&
+                        seed.height >= h * 0.98 &&
+                        quad.tl.y <= h * 0.01 &&
+                        raw.tl.y < -h * 0.01
+                    val expanded = if (badSeedExpand) quad else clampQuad(raw, w, h)
                     diag(
                         "seed=${seed.x},${seed.y},${seed.width}x${seed.height} " +
                             "expanded=${fmtQuad(raw)} clamp=${fmtQuad(expanded)} " +
+                            "badSeedExpand=$badSeedExpand " +
                             "area%=${"%.1f".format(quadArea(expanded) / imageArea * 100)}"
                     )
                     if (quadArea(expanded) > imageArea * 0.985) quad else expanded
