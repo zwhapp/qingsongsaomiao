@@ -2,7 +2,7 @@
   "schema": 1,
   "dataset_id": "qss-real-orig-wps-pairs-v1",
   "purpose": "真实拍摄原图 + WPS 处理成品配对，供数据驱动优化的参考目标与端到端评测",
-  "n": 21,
+  "n": 22,
   "truth_boundary": {
     "usable_as_truth": [
       "二值化/去阴影/笔画清晰度的视觉参考目标",
@@ -811,6 +811,28 @@
         "chars": 558
       },
       "app_detect_files": []
+    },
+    {
+      "id": "pair22",
+      "source_dir": "incoming/batch_bent_book_01",
+      "orig_file": "orig.jpg",
+      "wps_file": "wps.jpg",
+      "app_file": "app.jpg",
+      "scene": "bent_book_bug",
+      "note": "真实弯页书册;WPS拉平正常352字;本app输出1600x1603放射状扇形OCR=0字(几何崩溃);根因orderCorners角点错序;GT见_glare_gate_work/pair22_gt.json(WPS OCR)",
+      "device": "用户手机",
+      "orig_wh": [
+        1600,
+        2841
+      ],
+      "wps_wh": [
+        1600,
+        2827
+      ],
+      "app_wh": [
+        1600,
+        1603
+      ]
     }
   ]
 }
