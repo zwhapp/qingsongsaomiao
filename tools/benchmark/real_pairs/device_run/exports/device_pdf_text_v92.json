@@ -1,0 +1,56 @@
+{
+  "build": "v1.5.57-92 合规版",
+  "device": "SM-S9180",
+  "date": "2026-12-13",
+  "selfcheck": "全部通过（第 9 项：Tf + CIDFontType2 + ToUnicode 齐备）",
+  "before_v90": "pymupdf 0 字 / pdfminer 0 字 / pypdf 992 乱码字符 —— 实际不可搜索",
+  "after_v92": "三家解析器均 100% 抽取，缺失码位 0",
+  "cer_vs_wps": {
+    "b01 灰度": 0.136,
+    "b02 黑白": 0.164
+  },
+  "rows": [
+    {
+      "sample": "b01 灰度",
+      "file": "pdf92_b01_gray/doc.pdf",
+      "page": [
+        1055,
+        2000
+      ],
+      "textlayer_chars": 340,
+      "extract": {
+        "pymupdf": 340,
+        "pypdf": 340,
+        "pdfminer": 340
+      },
+      "font": {
+        "subtype": "Type0",
+        "descendant": "CIDFontType2",
+        "has_tf": true,
+        "has_tounicode": true
+      },
+      "size_bytes": 242386
+    },
+    {
+      "sample": "b02 黑白",
+      "file": "pdf92_b02_bw/doc.pdf",
+      "page": [
+        1050,
+        2008
+      ],
+      "textlayer_chars": 532,
+      "extract": {
+        "pymupdf": 532,
+        "pypdf": 532,
+        "pdfminer": 532
+      },
+      "font": {
+        "subtype": "Type0",
+        "descendant": "CIDFontType2",
+        "has_tf": true,
+        "has_tounicode": true
+      },
+      "size_bytes": 44897
+    }
+  ]
+}

@@ -49,8 +49,9 @@ import java.util.zip.Deflater
  *   1 0 obj  Catalog
  *   2 0 obj  Pages
  *   3 0 obj  Font（Type0 / Identity-H，非嵌入，仅 ToUnicode）
- *   4 0 obj  FontDescriptor（无 FontFile）
- *   5 0 obj  ToUnicode CMap
+ *   4 0 obj  CIDFont（CIDFontType2，/DescendantFonts 的合法目标）
+ *   5 0 obj  FontDescriptor（无 FontFile）
+ *   6 0 obj  ToUnicode CMap
  *   ...      每页：Page + Contents(XObject: 图像 + 文字层)
  *   xref
  *   trailer
@@ -113,11 +114,13 @@ class SearchablePdfWriter {
         val pagesId = objects.reserve()
 
         var fontId = -1
+        var cidFontId = -1
         var fontDescriptorId = -1
         var toUnicodeId = -1
 
         if (needFont) {
             fontId = objects.reserve()
+            cidFontId = objects.reserve()
             fontDescriptorId = objects.reserve()
             toUnicodeId = objects.reserve()
         }
@@ -198,11 +201,26 @@ class SearchablePdfWriter {
 
         // ---- 字体对象（非嵌入，仅 ToUnicode）----
         if (needFont) {
+            // Type0 复合字体：/DescendantFonts 必须指向 CIDFont（下表 cidFontId），
+            // 指向 FontDescriptor 是非法结构 —— 曾因此让 pypdf/pdfminer/pymupdf
+            // 全部抽不出文字（"可搜索 PDF"实际搜不到）。
             objects.set(
                 fontId,
                 ("<< /Type /Font /Subtype /Type0 /BaseFont /NotoSansCJK " +
-                        "/Encoding /Identity-H /DescendantFonts [$fontDescriptorId 0 R] " +
+                        "/Encoding /Identity-H /DescendantFonts [$cidFontId 0 R] " +
                         "/ToUnicode $toUnicodeId 0 R >>")
+                    .toByteArray(StandardCharsets.US_ASCII)
+            )
+
+            // CIDFont：Identity-H + /CIDToGIDMap /Identity ⇒ CID == GID == Unicode 码位。
+            // 不嵌入字形（文字层渲染模式 3 不可见），DW=1000 让每个字按 1em 前进，
+            // 与 estimateTextWidth 的假设一致，划选高亮才能贴合 OCR 框。
+            objects.set(
+                cidFontId,
+                ("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /NotoSansCJK " +
+                        "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
+                        "/FontDescriptor $fontDescriptorId 0 R " +
+                        "/DW 1000 /CIDToGIDMap /Identity >>")
                     .toByteArray(StandardCharsets.US_ASCII)
             )
 
@@ -212,7 +230,7 @@ class SearchablePdfWriter {
                 fontDescriptorId,
                 ("<< /Type /FontDescriptor /FontName /NotoSansCJK /Flags 4 " +
                         "/FontBBox [-1000 -500 3000 1500] /ItalicAngle 0 /Ascent 1160 " +
-                        "/Descent -320 /CapHeight 1160 /StemV 80 >>")
+                        "/Descent -320 /CapHeight 1160 /StemV 80 /MissingWidth 1000 >>")
                     .toByteArray(StandardCharsets.US_ASCII)
             )
 
@@ -336,6 +354,11 @@ class SearchablePdfWriter {
         if (!hasFont || ocr == null || ocr.lines.isEmpty()) return sb.toString()
 
         sb.append("BT\n")
+        // 必须先用 Tf 选中字体：没有 Tf 的 Tj 属于"字体未定义"，
+        // MuPDF / pdfminer 会直接丢弃这段文字（实测 0 字），pypdf 退化成
+        // 按单字节解码 ⇒ 导出的 PDF 完全搜不到。
+        // 字号取 1，真正的字号与缩放放在下面的 Tm 里。
+        sb.append("/F1 1 Tf\n")
         // 渲染模式 3 = 不可见；但内容仍参与搜索与选择
         sb.append("3 Tr\n")
 
@@ -343,9 +366,10 @@ class SearchablePdfWriter {
             val box = line.boundingBox
             if (box.width() <= 0 || box.height() <= 0) return@forEach
 
-            // 字号按行高估算。PDF 中 1 单位 = 1/72 英寸，这里 1 单位 = 1 像素，
-            // 于是字号在数值上就等于像素行高。
-            val fontSize = box.height().toFloat().coerceAtLeast(1f)
+            // 字号按行高估算，但必须封顶：ML Kit 偶尔给出跨多行粘连的框
+            // （实测有一个 278px 高、而页面只有 2000px），照它当字号会让
+            // 文字宽度远超页面，阅读器把**页外部分整段丢掉**（33 字只抽到 17）。
+            val fontSize = box.height().toFloat().coerceIn(1f, imgH * 0.05f)
 
             // PDF 原点在左下角，图像原点在左上角，Y 轴需要翻转。
             // 文字基线落在行框底边，所以用 bottom 而不是 top。
@@ -356,7 +380,10 @@ class SearchablePdfWriter {
             // 划选高亮能大致覆盖原图文字。不影响可搜索性。
             val naturalWidth = estimateTextWidth(line.text, fontSize)
             val hScale = if (naturalWidth > 0f) {
-                (box.width().toFloat() / naturalWidth).coerceIn(0.2f, 5f)
+                val fit = box.width().toFloat() / naturalWidth      // 贴合 OCR 框
+                val pageFit = (w - x) / naturalWidth                // 贴合页面右缘
+                // 两道约束取小者后，再兜一个下限防止出现 0 宽度
+                minOf(fit.coerceIn(0.02f, 5f), pageFit).coerceAtLeast(0.005f)
             } else {
                 1f
             }
@@ -383,26 +410,12 @@ class SearchablePdfWriter {
     /**
      * 估算文本在给定字号下的自然宽度。
      *
-     * 中日韩字符按全角（1em）估，拉丁字符按 0.5em 估。
-     * 这只是为了让文字层框选范围大致贴合，不影响可搜索性。
+     * CIDFont 的 `/DW 1000` 让所有字形都按 1em 前进，所以这里统一按
+     * 每字符 1em 估——两边必须一致，否则划选高亮会和 OCR 框错位。
+     * 不影响可搜索性。
      */
     private fun estimateTextWidth(text: String, fontSize: Float): Float {
-        var units = 0f
-        text.forEach { ch ->
-            units += if (isWide(ch)) 1.0f else 0.52f
-        }
-        return units * fontSize
-    }
-
-    private fun isWide(ch: Char): Boolean {
-        val code = ch.code
-        return code in 0x1100..0x115F ||   // 韩文字母
-                code in 0x2E80..0xA4CF ||   // 中日韩部首、假名、汉字
-                code in 0xAC00..0xD7A3 ||   // 韩文音节
-                code in 0xF900..0xFAFF ||   // 兼容汉字
-                code in 0xFE30..0xFE6F ||   // 中日韩兼容形式
-                code in 0xFF00..0xFF60 ||   // 全角 ASCII
-                code in 0xFFE0..0xFFE6
+        return text.length * fontSize
     }
 
     private fun fmt(v: Float): String {

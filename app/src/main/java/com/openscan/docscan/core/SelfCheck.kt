@@ -3,6 +3,8 @@ package com.openscan.docscan.core
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import java.io.File
+import java.nio.charset.StandardCharsets
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -246,6 +248,51 @@ object SelfCheck {
             }
         }.onFailure { e ->
             items += Item("弯页展平模型", false, "失败：${e.describe()}")
+        }
+
+        // --- 9. 可搜索 PDF 文字层 ---
+        //
+        // 这里只验**结构**（三个让文字层真正可抽取的必要条件），不验渲染：
+        //   1. 内容流里有 `/F1 1 Tf` —— 没有它 Tj 等于"字体未定义"，
+        //      MuPDF / pdfminer 直接丢弃，导出的 PDF 搜不到（v90 的真 bug）；
+        //   2. 字体是 `/Subtype /CIDFontType2` —— Type0 的 /DescendantFonts
+        //      指向 FontDescriptor 时 MuPDF 报 "unknown cid font type"；
+        //   3. 有 ToUnicode CMap —— 决定复制/搜索拿到的是中文还是乱码。
+        runCatching {
+            val w = 320
+            val h = 200
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(android.graphics.Color.WHITE)
+            val box = android.graphics.Rect(20, 20, 160, 64)
+            val ocr = OcrEngine.PageResult(
+                fullText = "测试文字层",
+                lines = listOf(OcrEngine.TextLine("测试文字层", box, 0)),
+                boundingBox = box
+            )
+            val pdf = File(context.cacheDir, "selfcheck_pdf_textlayer.pdf")
+            try {
+                SearchablePdfWriter().write(
+                    pdf,
+                    listOf(SearchablePdfWriter.Page(bmp, ocr)),
+                    SearchablePdfWriter.PdfExportConfig(imageMaxLongEdge = w)
+                )
+                val raw = String(pdf.readBytes(), StandardCharsets.ISO_8859_1)
+                val missing = buildList {
+                    if (!raw.contains("/F1 1 Tf")) add("缺 Tf 选字体")
+                    if (!raw.contains("/Subtype /CIDFontType2")) add("字体不是 CIDFontType2")
+                    if (!raw.contains("beginbfrange")) add("缺 ToUnicode")
+                }
+                items += if (missing.isEmpty()) {
+                    Item("可搜索 PDF 文字层", true, "正常：Tf + CIDFontType2 + ToUnicode 齐备")
+                } else {
+                    Item("可搜索 PDF 文字层", false, "失败：${missing.joinToString("、")}（PDF 将搜不到字）")
+                }
+            } finally {
+                bmp.recycle()
+                pdf.delete()
+            }
+        }.onFailure { e ->
+            items += Item("可搜索 PDF 文字层", false, "失败：${e.describe()}")
         }
 
         buildReport(items, context)

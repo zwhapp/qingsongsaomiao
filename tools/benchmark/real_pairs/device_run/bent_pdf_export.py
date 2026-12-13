@@ -140,7 +140,7 @@ def main():
     else:
         raise RuntimeError("相册里找不到目标图")
 
-    root = d.wait_text("已选 1 张", timeout=20, serial=serial)
+    root = d.wait_text("已选 1 张", timeout=60, serial=serial)
     d.click_text(root, "添加", serial=serial)
 
     root = d.wait_text("开始识别", timeout=60, serial=serial)
