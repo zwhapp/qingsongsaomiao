@@ -679,24 +679,27 @@ function renderMd(src){
 }
 
 /* ================= 版本同步（GitHub Releases，服务端缓存 10 分钟） ================= */
+/* tag 已含 v 前缀，直接复用，避免出现 vv1.5.57 */
+function tagLabel(t){ t = t || ''; return t.charAt(0) === 'v' ? t : 'v' + t; }
+
 function renderVersion(d){
   if (!d || !d.ok) return;
   VERSION = d;
   var latest = d.latest;
-  setText('navVer', latest ? 'v' + latest.tag + ' 已发布' : '查看 Releases');
+  setText('navVer', latest ? tagLabel(latest.tag) + ' 已发布' : '查看 Releases');
   $('heroKicker').textContent = latest
-    ? '开源项目 · GitHub 可查源码 · v' + latest.tag + ' 已发布'
+    ? '开源项目 · GitHub 可查源码 · ' + tagLabel(latest.tag) + ' 已发布'
     : '开源项目 · GitHub 可查源码';
-  setText('heroDownloadLabel', latest ? '下载 APK · v' + latest.tag : '下载 APK');
+  setText('heroDownloadLabel', latest ? '下载 APK · ' + tagLabel(latest.tag) : '下载 APK');
   setText('statGh', d.totalDownloads);
   setText('statRel', d.releaseCount);
   if (!latest) return;
 
   var asset = (latest.assets && latest.assets[0]) || null;
-  setText('dlVer', 'v' + latest.tag);
+  setText('dlVer', tagLabel(latest.tag));
   setText('dlName', asset ? asset.name : 'QingSongScan-' + latest.tag + '-release.apk');
   setText('dlSize', asset ? fmtSize(asset.size) : '—');
-  setText('clDate', 'v' + latest.tag + ' · 发布于 ' + fmtDate(latest.publishedAt) + (d.stale ? ' · 缓存数据' : ''));
+  setText('clDate', tagLabel(latest.tag) + ' · 发布于 ' + fmtDate(latest.publishedAt) + (d.stale ? ' · 缓存数据' : ''));
   $('clBody').innerHTML = renderMd(latest.body);
 
   if (asset) $('dlDirect').href = dlUrl(asset.url);
@@ -716,7 +719,7 @@ function renderVersion(d){
   var his = '';
   (d.releases || []).forEach(function(rel, idx){
     var a = (rel.assets && rel.assets[0]) || null;
-    his += '<div class="his-row"><span class="tag">v' + escapeHtml(rel.tag) + '</span>'
+    his += '<div class="his-row"><span class="tag">' + escapeHtml(tagLabel(rel.tag)) + '</span>'
       + '<span class="date">' + fmtDate(rel.publishedAt) + '</span>'
       + (a ? '<span class="size">' + fmtSize(a.size) + ' · 下载 ' + (a.downloadCount || 0) + ' 次</span>' : '<span class="size">无资产</span>')
       + (a ? '<a href="' + dlUrl(a.url) + '" target="_blank" rel="noopener">下载</a>' : '')
@@ -731,7 +734,7 @@ function renderVersion(d){
     var href = asset ? dlUrl(mirrorUrl(m, asset.url)) : dlUrl('https://github.com/' + REPO + '/releases');
     mg += '<a class="mirror-card' + (m.gitee ? ' mirror-fast' : '') + '" href="' + href + '" target="_blank" rel="noopener">'
       + '<b>' + m.name + '</b><span class="d">' + m.desc + '</span>'
-      + '<span class="go">点击直接下载<span>v' + escapeHtml(latest.tag) + (asset ? ' · ' + fmtSize(asset.size) : '')
+      + '<span class="go">点击直接下载<span>' + escapeHtml(tagLabel(latest.tag)) + (asset ? ' · ' + fmtSize(asset.size) : '')
       + (m.gitee && asset ? ' · 约 ' + Math.ceil(asset.size / 1048576 / 2) + ' 秒下完' : '') + '</span></span></a>';
   });
   $('mirrorGrid').innerHTML = mg;
