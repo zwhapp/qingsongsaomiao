@@ -31,6 +31,65 @@ def list_pdfs(serial):
     return [l.strip() for l in out.splitlines() if l.strip().lower().endswith(".pdf")]
 
 
+def click_exact_button(root, label, serial=None):
+    """精确点「label」按钮（文本完全相等，避免 'PDF' 命中 '导出可搜索 PDF'）。"""
+    tb = d.find_text(root, label, contains=False)
+    if not tb:
+        raise RuntimeError("UI 中找不到按钮: %s" % label)
+    for n in root.iter("node"):
+        if n.get("clickable") != "true":
+            continue
+        b = d.bounds(n)
+        if b and d.inside(b, tb):
+            return d.click_bounds(b, serial=serial)
+    return d.click_bounds(tb, serial=serial)
+
+
+def ensure_searchable_pdf(root, serial=None):
+    """把「导出可搜索 PDF」开关拨到开：副标为「仅嵌入图片…」说明是关的。"""
+    if d.find_text(root, "仅嵌入图片"):
+        tb = d.find_text(root, "导出可搜索 PDF")
+        ty0, ty1 = tb[1], tb[3]
+        for n in root.iter("node"):
+            if n.get("class", "").endswith("Switch") or (
+                    n.get("clickable") == "true" and n.get("checkable") == "true"):
+                b = d.bounds(n)
+                if b and b[1] < ty1 and b[3] > ty0:
+                    d.click_bounds(b, serial=serial)
+                    log("[pdf] 已打开「可搜索 PDF」开关")
+                    return True
+    return False
+
+
+def click_card_action(root, label, serial=None):
+    """点「<label>」所在卡片右侧的圆形导出按钮。
+
+    详情页导出卡片的语义结构：文本节点 clickable=false，整个卡片容器也
+    clickable=false，真正可点的是卡片右侧一个独立 View（实测 [850,1588][1026,1750]）。
+    点文本中心没有任何反应 —— 必须点那个 View。
+    """
+    tb = d.find_text(root, label)
+    if not tb:
+        raise RuntimeError("UI 中找不到文字: %s" % label)
+    ty0, ty1 = tb[1], tb[3]
+    best = None
+    for n in root.iter("node"):
+        if n.get("clickable") != "true":
+            continue
+        b = d.bounds(n)
+        if not b:
+            continue
+        # 与该文本纵向重叠，且在其右侧（导出按钮/箭头）
+        if b[1] < ty1 and b[3] > ty0 and b[0] >= tb[2] - 8:
+            if best is None or b[0] < best[0]:
+                best = b
+    if best is None:
+        # 退化：卡片本身可点（部分版本）
+        return d.click_text(root, label, serial=serial)
+    d.click_bounds(best, serial=serial)
+    return best
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
@@ -93,13 +152,28 @@ def main():
     d.click_text(d.dump_ui(serial), "完成保存", serial=serial)
 
     root = d.wait_text("图片", timeout=60, serial=serial)
-    d.click_text(root, "PDF", serial=serial)
-    time.sleep(0.5)
     root = d.dump_ui(serial)
-    if not d.click_text(root, "导出可搜索 PDF", serial=serial):
-        raise RuntimeError("找不到「导出可搜索 PDF」按钮")
+    if ensure_searchable_pdf(root, serial=serial):
+        time.sleep(0.5)
+        root = d.dump_ui(serial)
+    log("[pdf] 点 PDF 导出按钮:", click_exact_button(root, "PDF", serial=serial))
     log("[pdf] 已触发导出（ML Kit 逐页识别中）…")
-    d.wait_text("已导出", timeout=900, serial=serial)
+    # 导出期间每 10s 打一次界面文本摘要，便于断连/卡住时定位停在哪个界面
+    end = time.time() + 900
+    done = False
+    tick = 0
+    while time.time() < end:
+        root = d.dump_ui(serial)
+        if d.find_text(root, "已导出"):
+            done = True
+            break
+        if tick % 10 == 0:
+            texts = sorted({(n.get("text") or "").strip() for n in root.iter("node")} - {""})
+            log("[pdf] 等待导出…", " | ".join(texts)[:160])
+        tick += 1
+        time.sleep(1.0)
+    if not done:
+        raise RuntimeError("导出超时（未出现「已导出」）")
     root = d.dump_ui(serial)
     if d.find_text(root, "知道了"):
         d.click_text(root, "知道了", serial=serial)

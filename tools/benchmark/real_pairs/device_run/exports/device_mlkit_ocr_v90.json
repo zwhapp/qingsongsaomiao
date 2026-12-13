@@ -1,0 +1,40 @@
+{
+  "measure": "app 内 ML Kit（识别文字面板「共 N 字」），v1.5.55-90 真机",
+  "device": "SM-S9180",
+  "rows": [
+    {
+      "id": "b01",
+      "bw": {
+        "mlkit_chars": 363,
+        "text_len": 333
+      },
+      "gray": {
+        "mlkit_chars": 364,
+        "text_len": 337
+      }
+    },
+    {
+      "id": "b02",
+      "bw": {
+        "mlkit_chars": 564,
+        "text_len": 524
+      },
+      "gray": {
+        "mlkit_chars": 523,
+        "text_len": 488
+      }
+    },
+    {
+      "id": "b03",
+      "bw": {
+        "mlkit_chars": 529,
+        "text_len": 504
+      },
+      "gray": {
+        "mlkit_chars": 564,
+        "text_len": 535
+      }
+    }
+  ],
+  "note": "b02 黑白反而多 41 字；三组去空白文本长度 黑白 1361 / 灰度 1360（差 1 字）"
+}
