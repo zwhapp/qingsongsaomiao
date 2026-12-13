@@ -1,0 +1,28 @@
+{
+  "measure": "rapidocr loose20 (v3), BW/ULTRA4000 真机导出 JPEG",
+  "device": "SM-S9180 (adb-R5CW82RW6NY)",
+  "app": "v1.5.55-90 release",
+  "rows": [
+    {
+      "id": "bent01",
+      "prev": "v88 279(旧)",
+      "v90_chars": "341",
+      "wps": 352,
+      "note": "全部行齐, 页脚142丢失, 字迹偏糊, 残余轻微倾斜"
+    },
+    {
+      "id": "bent02",
+      "prev": "v89 375",
+      "v90_chars": "514",
+      "wps": 536,
+      "note": "2行行首缺字(左缘mask内切), 右下黑楔"
+    },
+    {
+      "id": "bent03",
+      "prev": "v89 395",
+      "v90_chars": "511",
+      "wps": 507,
+      "note": "与WPS持平, 顶/底残留书脊黑带"
+    }
+  ]
+}
